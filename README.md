@@ -10,6 +10,7 @@ Describe a scene or share a photo with your AI agent. Kitsmith turns it into a c
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)
 ![Windows | macOS | Linux](https://img.shields.io/badge/runs%20on-Windows%20%7C%20macOS%20%7C%20Linux-555)
 ![MCP](https://img.shields.io/badge/agents-MCP%20%2B%20AGENTS.md-8A2BE2)
+[![MIT licence](https://img.shields.io/badge/licence-MIT-2ea44f)](LICENSE)
 
 [Kickstart](#-kickstart-paste-this-into-your-agent) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Example](#from-idea-to-manual-an-example) · [User guide](docs/GUIDE.md)
 
