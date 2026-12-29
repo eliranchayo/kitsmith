@@ -1,0 +1,177 @@
+"""MCP server: the Kitsmith tools for any agent that speaks MCP (Claude Code, Cursor, Codex, Copilot...).
+
+Run with `kitsmith mcp` (stdio). The Brick Owl key is read from the user config file, never passed through
+the chat, and never appears in a reply.
+"""
+
+from __future__ import annotations
+
+import functools
+from pathlib import Path
+from typing import Any
+
+import anyio.to_thread
+from mcp.server.mcpserver import Image, MCPServer
+
+from . import tools
+from .errors import KitsmithError
+from .scene import load_scene
+
+INSTRUCTIONS = """Kitsmith turns a BrickLayer scene (a folder with scene.py and kit.toml) into a LEGO(R) kit:
+checked model, live Brick Owl stock, carts per store, and a printable manual.
+Read AGENTS.md (or the kitsmith skill) for the full workflow. In short:
+1. status: is Kitsmith set up? If the key is missing, ask the user to run `kitsmith setup` in a terminal.
+2. Interview the user, write scene.py with bricklayer, use part_search for common parts.
+3. render_scene after every change and show the images; iterate until the user likes the look.
+4. build_kit. Exit 3 = questions.md: ask the user each visible change, never decide it for them.
+5. After checkout: order_check, then report_missing for parts found short while sorting."""
+
+server = MCPServer("kitsmith", instructions=INSTRUCTIONS)
+
+
+async def _run(fn, *args, **kwargs) -> Any:
+    return await anyio.to_thread.run_sync(functools.partial(fn, *args, **kwargs))
+
+
+def _client(offline_fixtures: str | None):
+    from .brickowl.client import HttpBrickOwl
+    from .brickowl.fake import FakeBrickOwl
+    from .config import load_config
+
+    return FakeBrickOwl.from_json(Path(offline_fixtures)) if offline_fixtures else HttpBrickOwl(load_config())
+
+
+def _outcome(code: int, log: list[str], scene_dir: Path, files: list[str]) -> dict:
+    out = scene_dir / "out"
+    return {"exit_code": code, "meaning": tools.EXIT_MEANING.get(code, "?"), "log": log,
+            "files": [str(out / f) for f in files if (out / f).exists()]}
+
+
+def _guard(fn):
+    """KitsmithError (bad scene, no key, rejected key...) becomes a plain reply, not a stack trace."""
+
+    @functools.wraps(fn)
+    async def wrapper(*a, **kw):
+        try:
+            return await fn(*a, **kw)
+        except KitsmithError as e:
+            return {"error": str(e)}
+
+    return wrapper
+
+
+@server.tool()
+@_guard
+async def status() -> dict:
+    """What is set up: Brick Owl key saved or missing (never the key), LDraw parts library, version."""
+    return await _run(tools.status)
+
+
+@server.tool()
+@_guard
+async def check_scene(scene_dir: str) -> dict:
+    """Run the check gate on a scene folder (scene.py + kit.toml): collisions, floating parts, the 32 x 32 stud
+    limit, and step order (each step buildable from the parts placed so far). Writes out/model.ldr when it passes."""
+    from .gate import check, write_model
+
+    def go():
+        scene = load_scene(scene_dir)
+        report = check(scene.model)
+        ldr = str(write_model(scene.model, scene.out, report)) if report.ok else None
+        return {"ok": report.ok, "report": report.text(), "model_ldr": ldr}
+
+    return await _run(go)
+
+
+@server.tool(structured_output=False)
+@_guard
+async def render_scene(scene_dir: str, views: list[str] | None = None) -> list[Any]:
+    """Design-loop preview of the checked model. Views: front34, right34, front, top (default all four).
+    Show the images to the user. A model that fails the gate is not drawn; the reply says why."""
+
+    def go():
+        pv = tools.preview(load_scene(scene_dir), views)
+        if not pv.gate.ok:
+            return [pv.gate.text()]
+        return [pv.gate.text(), *(Image(path=p) for p in pv.images), "Saved: " + ", ".join(map(str, pv.images))]
+
+    return await _run(go)
+
+
+@server.tool()
+@_guard
+async def part_search(terms: str, category: str | None = None, limit: int = 20, printed: bool = False) -> dict:
+    """Search LDraw parts by words ("slope 2 x 2", "tile round"), most common first. Printed and stickered
+    variants are left out unless printed=true: they are rarely in stock. category: Brick, Plate, Tile, Slope..."""
+    return {"parts": await _run(tools.part_search, terms, category, limit, printed)}
+
+
+@server.tool()
+@_guard
+async def build_kit(scene_dir: str, country: str | None = None, mode: str | None = None, abroad: bool = False,
+                    accept_buy_elsewhere: bool = False, offline_fixtures: str | None = None) -> dict:
+    """Scene -> check -> live Brick Owl stock -> invisible swaps -> questions -> stores -> carts -> manual.
+    country: ship-to code (default kit.toml). mode: fewest | cheapest | fastest. abroad: also use stores in
+    other countries (offer it only after a redesign was considered). accept_buy_elsewhere: only after the user
+    agreed that unbuyable parts go to buy-elsewhere.csv. Exit 3 means questions.md needs the user's answers."""
+    from .pipeline import build
+
+    def go():
+        scene = load_scene(scene_dir)
+        log: list[str] = []
+        res = build(scene, _client(offline_fixtures), country=country, mode=mode, abroad=abroad or None,
+                    accept_buy_elsewhere=accept_buy_elsewhere, say=log.append)
+        reply = _outcome(res.code, log, scene.dir, ["questions.md", "notices.md", "bom.csv", "summary.md",
+                                                     "manual/manual-print-A4.pdf", "manual/manual-reading.pdf"])
+        reply["questions"] = [q.question for q in res.questions]
+        if res.plan:
+            carts = scene.out / "carts"
+            reply["carts"] = sorted(str(p) for p in carts.glob("*")) if carts.exists() else []
+            reply["buy_elsewhere_parts"] = sum(q for _, q in res.plan.buy_elsewhere)
+        return reply
+
+    return await _run(go)
+
+
+@server.tool()
+@_guard
+async def order_check(scene_dir: str, order_ids: list[str] | None = None, order_file: str | None = None,
+                      offline_fixtures: str | None = None) -> dict:
+    """After checkout: compare the placed order with the parts list, swap from extra parts where allowed,
+    rebuild the manual and sorting sheets from what was bought (out/as-bought/). order_ids: Brick Owl order
+    numbers (one per store). order_file: CSV export. Neither: the last check, or else the planned carts."""
+    from .pipeline import order_check as run
+
+    def go():
+        scene = load_scene(scene_dir)
+        client = _client(offline_fixtures)
+        items, label = tools.order_items(scene, client, order_file, order_ids)
+        log: list[str] = []
+        code = run(scene, client, items, label, say=log.append)
+        return _outcome(code, log, scene.dir, ["as-bought/missing.md", "as-bought/notices.md",
+                                               "as-bought/manual/manual-print-A4.pdf"])
+
+    return await _run(go)
+
+
+@server.tool()
+@_guard
+async def report_missing(scene_dir: str, parts: list[str], offline_fixtures: str | None = None) -> dict:
+    """Parts the user found short while sorting, as ID:COLOUR:QTY, the colour as the sorting sheet names it or
+    its LDraw number (e.g. "3005:Light Bluish Gray:2"). Added to earlier reports, then the order check runs
+    again: swaps, missing.md and re-buy carts."""
+    from .pipeline import order_check as run
+
+    def go():
+        scene = load_scene(scene_dir)
+        client = _client(offline_fixtures)
+        items, label = tools.order_items(scene, client)
+        log: list[str] = []
+        code = run(scene, client, items, label, also_missing=tools.missing_parts(scene, parts), say=log.append)
+        return _outcome(code, log, scene.dir, ["as-bought/missing.md", "as-bought/manual/manual-print-A4.pdf"])
+
+    return await _run(go)
+
+
+def serve() -> None:
+    server.run("stdio")

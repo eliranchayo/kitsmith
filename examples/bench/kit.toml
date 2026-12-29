@@ -1,0 +1,6 @@
+name = "Park bench"
+country = "IL"          # ship to; stores from here count as local
+mode = "fewest"         # fewest | cheapest | fastest
+bags = [0]              # step index where each bag starts
+pinned_stores = []
+excluded_stores = []

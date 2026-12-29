@@ -1,0 +1,49 @@
+[project]
+name = "kitsmith"
+version = "0.0.1"
+description = "Turn an idea and a reference picture into a LEGO® kit you can buy and build: a checked model, store carts and a printable manual."
+readme = "README.md"
+requires-python = ">=3.12"
+keywords = ["lego", "ldraw", "brickowl", "kit", "instructions"]
+dependencies = [
+    "bricklayer-sdk>=0.1.0",
+    "platformdirs>=4",
+    "pillow>=10",
+    "playwright>=1.50",
+    "mcp>=2.4,<3",
+]
+
+[project.scripts]
+kitsmith = "kitsmith.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "ruff>=0.8",
+    "pyright>=1.1.390",
+    "pytest-timeout>=2.4.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/kitsmith"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["render: needs Chromium and the LDraw library"]
+timeout = 180
+
+[tool.ruff]
+line-length = 120
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pyright]
+include = ["src"]
+pythonVersion = "3.12"
+typeCheckingMode = "basic"

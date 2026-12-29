@@ -1,0 +1,7 @@
+name = "Reading corner"
+country = "IL"
+mode = "fewest"
+bags = [0, 3, 6]        # bag 1 = floor and walls, bag 2 = shelf, chair, lamp, bag 3 = table, plant, reader
+abroad = false
+pinned_stores = []
+excluded_stores = []

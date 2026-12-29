@@ -1,0 +1,57 @@
+name: ci
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      mac:
+        description: "Also run on macOS (about 10x the minutes on a private repo)"
+        type: boolean
+        default: false
+  workflow_call:  # release.yml runs the same tests, with macOS
+    inputs:
+      mac:
+        type: boolean
+        default: true
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ inputs.mac && fromJSON('["windows-latest","ubuntu-latest","macos-latest"]') || fromJSON('["windows-latest","ubuntu-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    env:
+      KITSMITH_DATA: ${{ github.workspace }}/.kitsmith-data
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - name: Cache LDraw library
+        uses: actions/cache@v4
+        with:
+          path: .kitsmith-data/ldraw
+          key: ldraw-complete-2026-11
+      - run: uv sync
+      - name: Headless Chromium
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then uv run playwright install --with-deps chromium-headless-shell
+          else uv run playwright install chromium-headless-shell; fi
+      - name: Setup (LDraw library, no key)
+        run: uv run kitsmith setup --no-key
+      - run: uv run ruff check .
+      - run: uv run pyright
+      - run: uv run pytest -q
+      - name: Install check (the wheel alone, in a clean environment)
+        shell: bash
+        run: |
+          uv build
+          WHL=$(ls dist/*.whl)
+          uvx --isolated --from "$WHL" kitsmith api > /dev/null
+          cp -r examples/bench "$RUNNER_TEMP/bench" && rm -rf "$RUNNER_TEMP/bench/out"
+          uvx --isolated --from "$WHL" kitsmith build "$RUNNER_TEMP/bench" \
+            --offline-fixtures "$RUNNER_TEMP/bench/offline-stock.json" --accept-buy-elsewhere
+          test -s "$RUNNER_TEMP/bench/out/manual/manual-print-A4.pdf"

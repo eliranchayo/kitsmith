@@ -1,0 +1,24 @@
+__pycache__/
+*.py[cod]
+.venv/
+dist/
+build/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+out/
+*.log
+# never commit keys or local config
+*.key
+.env
+kitsmith.toml
+.secrets/
+
+# example outputs
+examples/*/out/
+.kitsmith-data/
+
+# private working notes (kept on disk, never published)
+/CLAUDE.md
+/RESUME.md
+/docs/plan.md

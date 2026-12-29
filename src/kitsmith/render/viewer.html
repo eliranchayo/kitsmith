@@ -1,0 +1,152 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Kitsmith viewer</title>
+<style>html,body{margin:0;background:#7d7a76}canvas{display:block}</style>
+<script type="importmap">
+{"imports":{"three":"./vendor/three/three.module.js"}}
+</script>
+</head>
+<body>
+<script type="module">
+// Kitsmith headless viewer (spike 1, 28.12.26): three.js LDrawLoader, orthographic camera, edge lines,
+// NeutralToneMapping. Python drives it through window.kitsmith.*; every call returns plain JSON.
+import * as THREE from 'three';
+import { LDrawLoader } from './vendor/three/LDrawLoader.js';
+import { LDrawConditionalLineMaterial } from './vendor/three/LDrawConditionalLineMaterial.js';
+import { RoomEnvironment } from './vendor/three/RoomEnvironment.js';
+
+const BG = 0x7d7a76;
+let W = 1100, H = 880;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1);
+renderer.toneMapping = THREE.NeutralToneMapping;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(BG);
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+sun.position.set(-1, 2, 1.5);
+scene.add(sun);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 0.6));
+const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -100000, 100000);
+
+let model = null, parts = [], box = new THREE.Box3();
+
+function setSize(w, h) { W = w; H = h; renderer.setSize(W, H); }
+setSize(W, H);
+
+async function load(url) {
+  const loader = new LDrawLoader();
+  loader.setConditionalLineMaterial(LDrawConditionalLineMaterial);
+  await loader.preloadMaterials('LDConfig.ldr');
+  const text = await (await fetch(url)).text();
+  // load() would wipe the preloaded colours; parse() keeps them
+  const m = await new Promise((ok, bad) => loader.parse(text, ok, bad));
+  if (model) scene.remove(model);
+  model = m;
+  model.rotation.x = Math.PI; // LDraw y points down
+  scene.add(model);
+  model.updateMatrixWorld(true);
+  parts = model.children.slice(); // one group per type-1 line of the main model, in file order
+  box.setFromObject(model);
+  return { parts: parts.length, steps: parts.map(p => p.userData.buildingStep ?? 0) };
+}
+
+function aim(az, el, fitBox) {
+  const b = fitBox || box;
+  const c = b.getCenter(new THREE.Vector3());
+  const r = Math.max(b.getSize(new THREE.Vector3()).length(), 1);
+  const a = THREE.MathUtils.degToRad(az), e = THREE.MathUtils.degToRad(el);
+  camera.position.set(c.x + r * Math.sin(a) * Math.cos(e), c.y + r * Math.sin(e), c.z + r * Math.cos(a) * Math.cos(e));
+  camera.up.set(0, 1, 0);
+  camera.lookAt(c);
+  camera.updateMatrixWorld(true);
+  const inv = camera.matrixWorldInverse, xs = [], ys = [];
+  for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) {
+    const p = new THREE.Vector3(x, y, z).applyMatrix4(inv); xs.push(p.x); ys.push(p.y);
+  }
+  const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+  let hw = (Math.max(...xs) - Math.min(...xs)) / 2 * 1.06, hh = (Math.max(...ys) - Math.min(...ys)) / 2 * 1.06;
+  if (hw / hh > W / H) hh = hw * H / W; else hw = hh * W / H;
+  Object.assign(camera, { left: cx - hw, right: cx + hw, top: cy + hh, bottom: cy - hh });
+  camera.updateProjectionMatrix();
+}
+
+function showUpTo(step) {
+  for (const p of parts) p.visible = step === null || (p.userData.buildingStep ?? 0) <= step;
+}
+
+function points() {
+  const pts = {}, boxes = {};
+  parts.forEach((p, i) => {
+    if (!p.visible) return;
+    const b = new THREE.Box3().setFromObject(p);
+    const c = b.getCenter(new THREE.Vector3()).project(camera);
+    pts[i] = [(c.x + 1) / 2 * W, (1 - c.y) / 2 * H];
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) {
+      const q = new THREE.Vector3(x, y, z).project(camera);
+      const u = (q.x + 1) / 2 * W, v = (1 - q.y) / 2 * H;
+      x0 = Math.min(x0, u); y0 = Math.min(y0, v); x1 = Math.max(x1, u); y1 = Math.max(y1, v);
+    }
+    boxes[i] = [x0, y0, x1, y1];
+  });
+  return { pts, boxes };
+}
+
+// upToStep: null = whole model. The camera always frames the whole model, so a bag's steps share one scale.
+function render(az, el, upToStep = null) {
+  showUpTo(upToStep);
+  aim(az, el);
+  renderer.render(scene, camera);
+  const { pts, boxes } = points();
+  return { png: renderer.domElement.toDataURL('image/png'), points: pts, boxes, w: W, h: H };
+}
+
+// Pixels each part covers in an id render (flat colour per part, no lines, no transparency).
+function visiblePixels(views, upToStep = null) {
+  showUpTo(upToStep);
+  const saved = new Map();
+  parts.forEach((p, i) => {
+    const id = new THREE.Color((i + 1) & 0xff, ((i + 1) >> 8) & 0xff, ((i + 1) >> 16) & 0xff).multiplyScalar(1 / 255);
+    const mat = new THREE.MeshBasicMaterial({ color: id });
+    p.traverse(o => {
+      if (o.isMesh) { saved.set(o, o.material); o.material = mat; }
+      else if (o.isLineSegments) { saved.set(o, o.visible); o.visible = false; }
+    });
+  });
+  const tm = renderer.toneMapping, bg = scene.background;
+  renderer.toneMapping = THREE.NoToneMapping;
+  scene.background = new THREE.Color(0, 0, 0);
+  const rt = new THREE.WebGLRenderTarget(W, H);
+  const buf = new Uint8Array(W * H * 4);
+  const counts = {};
+  for (const [az, el] of views) {
+    aim(az, el);
+    renderer.setRenderTarget(rt);
+    renderer.render(scene, camera);
+    renderer.readRenderTargetPixels(rt, 0, 0, W, H, buf);
+    const seen = {};
+    for (let k = 0; k < buf.length; k += 4) {
+      const id = buf[k] | (buf[k + 1] << 8) | (buf[k + 2] << 16);
+      if (id) seen[id - 1] = (seen[id - 1] || 0) + 1;
+    }
+    for (const [i, n] of Object.entries(seen)) counts[i] = Math.max(counts[i] || 0, n);
+  }
+  renderer.setRenderTarget(null);
+  rt.dispose();
+  renderer.toneMapping = tm;
+  scene.background = bg;
+  for (const [o, v] of saved) { if (o.isMesh) o.material = v; else o.visible = v; }
+  parts.forEach((p, i) => { if (p.visible) counts[i] = counts[i] || 0; });
+  return counts;
+}
+
+window.kitsmith = { setSize, load, render, visiblePixels };
+window.kitsmithReady = true;
+</script>
+</body>
+</html>

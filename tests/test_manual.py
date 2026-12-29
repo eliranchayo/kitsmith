@@ -1,0 +1,146 @@
+import re
+from collections import Counter
+
+import pytest
+
+from helpers import offer
+from kitsmith.bom import bom, color_code
+from kitsmith.brickowl.fake import FakeBrickOwl
+from kitsmith.gate import write_model
+from kitsmith.ldraw_lib import find_ldraw_library
+from kitsmith.manual import build_manual, step_parts
+from kitsmith.scene import load_scene
+from kitsmith.stock import stock
+from kitsmith.stores import pick_stores
+
+LIB = find_ldraw_library()
+pytestmark = [pytest.mark.render, pytest.mark.skipif(LIB is None, reason="LDraw library missing: run `kitsmith setup`")]
+
+
+@pytest.fixture(scope="module")
+def manual(tmp_path_factory):
+    import shutil
+    from pathlib import Path
+
+    d = tmp_path_factory.mktemp("m") / "bench"
+    shutil.copytree(Path(__file__).resolve().parents[1] / "examples" / "bench", d)
+    scene = load_scene(d)
+    lines, _ = bom(scene.model)
+    fake = FakeBrickOwl([offer(x, "Store One", 50, 1.0) for x in lines])
+    plan = pick_stores(lines, stock(lines, fake, "IL"), home="IL")
+    ldr = write_model(scene.model, scene.out)
+    return scene, lines, build_manual(scene.model, ldr, scene.kit, lines, plan, scene.out / "manual", LIB)
+
+
+def pdf_pages(path):
+    return len(re.findall(rb"/Type\s*/Page[^s]", path.read_bytes()))
+
+
+def test_manual_page_count(manual):
+    scene, _, m = manual
+    steps = len(scene.model.steps)
+    assert m.pages == 1 + 1 + 1 + 1 + steps + 1  # cover, by store, by bag, labels, steps, final
+    assert pdf_pages(m.print_pdf) >= m.pages  # long sorting sheets may run onto extra pages
+    assert pdf_pages(m.reading_pdf) >= m.pages
+
+
+def test_every_bom_line_on_a_step_page(manual):
+    scene, _, _ = manual
+    per_step = step_parts(scene.model)
+    total = Counter()
+    for parts in per_step:
+        total.update(parts)
+    want = Counter((p.content.ldraw_id, color_code(p.content.color)) for p in scene.model.flattened_placements)
+    assert total == want
+
+
+def test_trademark_and_ldraw_credit_on_last_page(manual):
+    _, _, m = manual
+    html = m.html.read_text(encoding="utf-8")
+    last = html.rsplit('class="page', 1)[1]
+    assert "LEGO® is a trademark of the LEGO Group, which does not sponsor, authorize, or endorse this project." in last
+    assert "LDraw" in last and "CC BY 4.0" in last
+
+
+def test_print_pdf_is_a4(manual):
+    _, _, m = manual
+    box = re.search(rb"/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)", m.print_pdf.read_bytes())
+    assert box and abs(float(box[1]) - 595.3) < 2 and abs(float(box[2]) - 841.9) < 2
+
+
+def test_sorting_sheet_lists_every_store_line(manual):
+    _, lines, m = manual
+    html = m.html.read_text(encoding="utf-8")
+    sorting = html.split('class="page sorting store"', 1)[1].split('class="page', 1)[0]
+    for x in lines:
+        assert x.name in sorting
+
+
+def test_cover_says_plan_not_order(manual):
+    _, _, m = manual
+    assert "follows the plan, not a checked order" in m.html.read_text(encoding="utf-8")
+
+
+def test_bag_sheet_and_labels(manual):
+    scene, lines, m = manual
+    html = m.html.read_text(encoding="utf-8")
+    bags = html.split('class="page sorting bags"', 1)[1].split('class="page', 1)[0]
+    assert "Bag 1" in bags
+    assert html.count('class="label"') == 1  # the bench is one bag
+
+
+def test_bag_parts_split_by_kit_bags(bench_dir):
+    from kitsmith.manual import bag_parts
+
+    scene = load_scene(bench_dir)
+    split = bag_parts(scene.model, (0, 2))  # bag 1 = steps 1-2, bag 2 = step 3 (the lamp)
+    assert sum(split[1].values()) == 4 and sum(split[2].values()) == 3
+
+
+def test_minifig_page(tmp_path):
+    import bricklayer as bl
+
+    from kitsmith.scene import KitConfig
+
+    m = bl.LegoBuild()
+    m.add(bl.plate(4, 4, bl.Color.GREEN), (0, 0, 0))
+    m.add_step()
+    m.add(bl.minifig(torso_color=bl.Color.RED), (1, 1, bl.PLATE))
+    lines, _ = bom(m)
+    fake = FakeBrickOwl([offer(x, "S", 9, 1.0) for x in lines])
+    plan = pick_stores(lines, stock(lines, fake, "IL"), home="IL")
+    ldr = write_model(m, tmp_path)
+    res = build_manual(m, ldr, KitConfig(name="Fig"), lines, plan, tmp_path / "manual", LIB, banner="Checked")
+    html = res.html.read_text(encoding="utf-8")
+    assert "Build the minifigure" in html and "Checked" in html
+    assert res.pages == 4 + 1 + 2 + 1  # cover, store, bag, labels + figure + 2 steps + final
+    figure = html[html.index("Build the minifigure"):]
+    figure = figure[:figure.index('class="page')]
+    assert "hips and legs assembled" in figure and "Minifig Hips" not in figure  # as the stores sell it
+    assert f"{sum(x.qty for x in lines)} pieces" in html  # the cover counts what you buy, like the carts
+
+
+def test_long_sorting_sheet_is_not_cut_off(tmp_path):
+    """60 different parts: the sheet runs onto more PDF pages, it is never clipped."""
+    import bricklayer as bl
+
+    from kitsmith.scene import KitConfig
+
+    m = bl.LegoBuild()
+    m.add(bl.plate(16, 16, bl.Color.GREEN), (0, 0, 0))
+    m.add_step()
+    colours = [c for c in bl.Color if c.name in {"RED", "BLUE", "YELLOW", "BLACK", "WHITE", "TAN", "ORANGE",
+                                                  "LIME", "DARK_BLUE", "DARK_RED", "MEDIUM_AZURE", "BRIGHT_PINK"}]
+    k = 0
+    for x in range(0, 16, 2):
+        for y in range(0, 16, 2):
+            if k < 60:
+                c = colours[(k // 2) % len(colours)]
+                m.add(bl.brick(1, 1, 1, c) if k % 2 else
+                      bl.plate(1, 1, c), (x, y, bl.PLATE))
+                k += 1
+    lines, _ = bom(m)
+    fake = FakeBrickOwl([offer(x, "S", 99, 1.0) for x in lines])
+    plan = pick_stores(lines, stock(lines, fake, "IL"), home="IL")
+    res = build_manual(m, write_model(m, tmp_path), KitConfig(name="Many"), lines, plan, tmp_path / "man", LIB)
+    assert pdf_pages(res.print_pdf) > res.pages

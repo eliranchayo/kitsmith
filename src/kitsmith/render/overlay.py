@@ -1,0 +1,44 @@
+"""Manual overlay drawn on top of any render: pointer arrows on new parts, outlines on hidden bricks."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from PIL import Image, ImageDraw
+
+ARROW_COLOUR = (222, 0, 16)
+ARROW_DARK = (17, 17, 17)  # over red / orange / brown parts the red arrow gets lost (fountain, step 91)
+
+
+def _pick_colour(img: Image.Image, at: tuple[float, float]) -> tuple[int, int, int]:
+    r, g, b = img.convert("RGB").getpixel((int(at[0]), int(at[1])))  # type: ignore[misc]
+    return ARROW_DARK if r > 150 and r > g + 50 and r > b + 50 else ARROW_COLOUR
+
+
+def draw_pointer(png: Path, at: tuple[float, float], out: Path | None = None, length: int = 70) -> Path:
+    """Arrow whose tip sits at `at`, coming in from the upper right."""
+    img = Image.open(png).convert("RGB")
+    colour = _pick_colour(img, at)
+    d = ImageDraw.Draw(img)
+    x, y = at
+    d.line([(x + length, y - length), (x + 8, y - 8)], fill=colour, width=9)
+    d.polygon([(x, y), (x + 30, y - 6), (x + 6, y - 30)], fill=colour)
+    out = Path(out or png)
+    img.save(out)
+    return out
+
+
+def outline_boxes(png: Path, boxes: list[tuple[float, float, float, float]], out: Path | None = None) -> Path:
+    """Dashed outline around hidden parts (pixel boxes x0, y0, x1, y1)."""
+    img = Image.open(png).convert("RGB")
+    d = ImageDraw.Draw(img)
+    for x0, y0, x1, y1 in boxes:
+        for a, b in (((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x1, y1), (x0, y1)), ((x0, y1), (x0, y0))):
+            n = max(1, int(max(abs(b[0] - a[0]), abs(b[1] - a[1])) // 8))
+            for k in range(0, n, 2):
+                p = (a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n)
+                q = (a[0] + (b[0] - a[0]) * (k + 1) / n, a[1] + (b[1] - a[1]) * (k + 1) / n)
+                d.line([p, q], fill=(255, 255, 255), width=3)
+    out = Path(out or png)
+    img.save(out)
+    return out

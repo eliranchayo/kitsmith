@@ -1,0 +1,96 @@
+{
+ "note": "Made-up stores for offline runs and tests. Not real stock.",
+ "offers": [
+  {
+   "boid": "656416-82",
+   "design": "656416",
+   "color_id": "82",
+   "store_id": "example store a",
+   "store_name": "Example Store A",
+   "country": "IL",
+   "price": 0.4,
+   "qty": 20,
+   "condition": "new",
+   "currency": "ILS",
+   "minimum_order": 0.0
+  },
+  {
+   "boid": "763649-38",
+   "design": "763649",
+   "color_id": "38",
+   "store_id": "example store a",
+   "store_name": "Example Store A",
+   "country": "IL",
+   "price": 0.5,
+   "qty": 20,
+   "condition": "new",
+   "currency": "ILS",
+   "minimum_order": 0.0
+  },
+  {
+   "boid": "763649-38",
+   "design": "763649",
+   "color_id": "38",
+   "store_id": "example store b",
+   "store_name": "Example Store B",
+   "country": "DE",
+   "price": 0.4,
+   "qty": 20,
+   "condition": "new",
+   "currency": "ILS",
+   "minimum_order": 0.0
+  },
+  {
+   "boid": "763649-97",
+   "design": "763649",
+   "color_id": "97",
+   "store_id": "example store a",
+   "store_name": "Example Store A",
+   "country": "IL",
+   "price": 0.6,
+   "qty": 20,
+   "condition": "new",
+   "currency": "ILS",
+   "minimum_order": 0.0
+  },
+  {
+   "boid": "515555-82",
+   "design": "515555",
+   "color_id": "82",
+   "store_id": "example store a",
+   "store_name": "Example Store A",
+   "country": "IL",
+   "price": 0.7,
+   "qty": 20,
+   "condition": "new",
+   "currency": "ILS",
+   "minimum_order": 0.0
+  },
+  {
+   "boid": "515555-82",
+   "design": "515555",
+   "color_id": "82",
+   "store_id": "example store b",
+   "store_name": "Example Store B",
+   "country": "DE",
+   "price": 0.6,
+   "qty": 20,
+   "condition": "new",
+   "currency": "ILS",
+   "minimum_order": 0.0
+  },
+  {
+   "boid": "511179-61",
+   "design": "511179",
+   "color_id": "61",
+   "store_id": "example store a",
+   "store_name": "Example Store A",
+   "country": "IL",
+   "price": 0.8,
+   "qty": 20,
+   "condition": "new",
+   "currency": "ILS",
+   "minimum_order": 0.0
+  }
+ ]
+}

@@ -1,0 +1,65 @@
+from helpers import offer
+from kitsmith.bom import BomLine, bom
+from kitsmith.brickowl.fake import FakeBrickOwl
+from kitsmith.scene import load_scene
+from kitsmith.stock import stock
+
+RED_2X4 = BomLine("3001", 4, "Brick 2 x 4", 3)
+BLUE_PLATE = BomLine("3020", 1, "Plate 2 x 4", 2)
+
+
+def test_bench_all_mapped(bench_dir):
+    lines, _ = bom(load_scene(bench_dir).model)
+    report = stock(lines, FakeBrickOwl([]), "IL")
+    assert report.unmapped == []
+    assert set(report.short) == set(lines)  # nothing in stock in an empty fake
+
+
+def test_unmapped_part_goes_to_buy_elsewhere():
+    weird = BomLine("99999zz", 4, "Unknown part", 1)
+    report = stock([weird, RED_2X4], FakeBrickOwl([offer(RED_2X4, "A", 10, 1.0)]), "IL")
+    assert report.unmapped == [weird]
+    assert weird not in report.available and weird not in report.short
+
+
+def test_offers_filtered_to_colour_and_summed():
+    other_colour = BomLine("3001", 1, "Brick 2 x 4", 1)
+    o = [offer(RED_2X4, "A", 2, 1.0), offer(RED_2X4, "B", 1, 1.2), offer(other_colour, "C", 50, 0.1)]
+    report = stock([RED_2X4], FakeBrickOwl(o), "IL")
+    assert {x.store_name for x in report.available[RED_2X4]} == {"A", "B"}
+    assert report.short == []
+
+
+def test_short_when_total_too_small():
+    report = stock([RED_2X4], FakeBrickOwl([offer(RED_2X4, "A", 2, 1.0)]), "IL")
+    assert report.short == [RED_2X4]
+
+
+def test_excluded_store_ignored_by_id_or_name():
+    o = [offer(RED_2X4, "A", 5, 1.0), offer(RED_2X4, "B", 5, 1.0)]
+    for ex in ({"a"}, {"A"}):
+        report = stock([RED_2X4], FakeBrickOwl(o), "IL", excluded=ex)
+        assert {x.store_name for x in report.available[RED_2X4]} == {"B"}
+
+
+def test_one_availability_call_per_design():
+    fake = FakeBrickOwl([offer(RED_2X4, "A", 5, 1.0)])
+    stock([RED_2X4, BomLine("3001", 1, "Brick 2 x 4", 1)], fake, "IL")
+    assert len(fake.calls) == 1
+
+
+def test_rollup_uses_its_design():
+    legs = BomLine("970c00", 1, "Minifig Legs", 1, bo_design="863328", contains=("3815b", "3816c", "3817c"))
+    report = stock([legs], FakeBrickOwl([offer(legs, "A", 3, 2.0)]), "IL")
+    assert report.available[legs][0].design == "863328"
+
+
+def test_abroad_stores_only_when_allowed():
+    o = [offer(RED_2X4, "Home", 1, 1.0), offer(RED_2X4, "Away", 10, 0.5, country="DE")]
+    home = stock([RED_2X4], FakeBrickOwl(o), "IL")
+    assert home.short == [RED_2X4]
+    assert [x.store_name for x in home.partial[RED_2X4]] == ["Home"]
+    assert [x.store_name for x in home.abroad[RED_2X4]] == ["Away"]
+    anywhere = stock([RED_2X4], FakeBrickOwl(o), "IL", abroad=True)
+    assert {x.store_name for x in anywhere.available[RED_2X4]} == {"Home", "Away"}
+    assert anywhere.abroad == {}

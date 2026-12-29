@@ -1,0 +1,6 @@
+name = "Bus stop"
+country = "IL"
+mode = "fewest"
+bags = [0, 3]          # bag 1 = pavement + bench, bag 2 = shelter + passenger
+pinned_stores = []
+excluded_stores = []
