@@ -54,10 +54,12 @@ def main(country: str = "IL") -> None:
     for k, (bl_id, design) in enumerate(designs.items(), 1):
         row: dict = {"design": design, "names": set(), "colours": defaultdict(lambda: {
             "ldraw_colour": None, "home_stores": set(), "home_qty": 0, "world_qty": 0})}
-        for scope, extra in (("local", {"store_country": country}), ("world", {})):
+        for scope in ("local", "world"):
+            params: dict[str, object] = {"boid": design, "country": country, "limit": 300}
+            if scope == "local":
+                params["store_country"] = country
             try:
-                raw = bo._get("catalog/availability", f"avail_{design}_{country}_{scope}", boid=design,
-                              country=country, limit=300, **extra)
+                raw = bo._get("catalog/availability", f"avail_{design}_{country}_{scope}", None, **params)
             except KitsmithError as e:
                 out["errors"].append(f"{bl_id} {scope}: {e}")
                 continue
