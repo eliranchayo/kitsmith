@@ -62,7 +62,7 @@ def build() -> bl.LegoBuild:
     pot = m.add(bl.Element("3941", C.DARK_ORANGE), (4, 0, P), name="plant_pot")
     m.stack(bl.Element("4727", C.GREEN), on=pot, anchor=bl.Anchor.CENTER, target_anchor=bl.Anchor.CENTER, name="plant")
     m.add_step()
-    reader = bl.minifig(torso_color=C.DARK_GREEN, leg_color=C.SAND_BLUE,
+    reader = bl.minifig(torso_color=C.RED, leg_color=C.SAND_BLUE,  # red arms + yellow hands: sold assembled
                         pose=bl.MinifigPose(left_leg=90, right_leg=90))
     hips = next(c for c in reader.connectors
                 if c.type.name == "antistud" and abs(c.position.z) < 0.05

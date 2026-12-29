@@ -67,7 +67,7 @@ Your agent asks a few questions (size, the one thing that must be recognisable, 
 
 </td>
 <td><img src="docs/images/reading-corner-right34.png" alt="Render of the reading corner from the right"><br><sub>Checked model, 8 x 8 studs, 8 steps, 3 bags</sub></td>
-<td><img src="docs/images/reading-corner-page-sorting-top.png" alt="Sorting sheet by store"><br><sub>53 pieces from 2 stores, every one in a cart file</sub></td>
+<td><img src="docs/images/reading-corner-page-sorting-top.png" alt="Sorting sheet by store"><br><sub>49 pieces from 2 stores, every one in a cart file</sub></td>
 <td><img src="docs/images/reading-corner-page-step-8.png" alt="Step 8 of the manual"><br><sub>14 pages: cover, sorting, bag labels, minifig, steps</sub></td>
 </tr>
 </table>
@@ -95,14 +95,14 @@ kitsmith build examples/reading-corner --offline-fixtures examples/reading-corne
 | [Park bench](examples/bench/) | [Bus stop](examples/bus-stop/) | [Reading corner](examples/reading-corner/) |
 |---|---|---|
 | <img src="docs/images/bench-front34.png" alt="Park bench" width="260"> | <img src="docs/images/bus-stop-front34.png" alt="Bus stop" width="260"> | <img src="docs/images/reading-corner-front34.png" alt="Reading corner" width="260"> |
-| 7 pieces, 3 steps | 22 pieces, 6 steps, 2 bags, a minifig | 53 pieces, 8 steps, 3 bags, a seated minifig |
+| 7 pieces, 3 steps | 18 pieces, 6 steps, 2 bags, a minifig | 49 pieces, 8 steps, 3 bags, a seated minifig |
 
 ## Quick start
 
 You need [uv](https://docs.astral.sh/uv/) (it brings its own Python) and a free [Brick Owl](https://www.brickowl.com) account.
 
 ```
-uv tool install git+https://github.com/eliranchayo/kitsmith
+uv tool install --python 3.12 git+https://github.com/eliranchayo/kitsmith
 kitsmith setup                       # parts library, headless browser, Brick Owl key
 kitsmith new my-kits --country DE    # agent files, MCP config, a first scene
 ```

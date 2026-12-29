@@ -498,6 +498,7 @@ dependencies = [
     { name = "pillow" },
     { name = "platformdirs" },
     { name = "playwright" },
+    { name = "truststore" },
 ]
 
 [package.dev-dependencies]
@@ -515,6 +516,7 @@ requires-dist = [
     { name = "pillow", specifier = ">=10" },
     { name = "platformdirs", specifier = ">=4" },
     { name = "playwright", specifier = ">=1.50" },
+    { name = "truststore", specifier = ">=0.10" },
 ]
 
 [package.metadata.requires-dev]

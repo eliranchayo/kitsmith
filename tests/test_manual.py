@@ -54,6 +54,19 @@ def test_every_bom_line_on_a_step_page(manual):
     assert total == want
 
 
+def test_step_lists_a_minifig_as_the_pieces_stores_sell():
+    import bricklayer as bl
+
+    m = bl.LegoBuild()
+    m.add(bl.plate(8, 8, bl.Color.GREEN), (0, 0, 0))
+    m.add(bl.minifig(torso_color=bl.Color.RED), (2, 2, bl.PLATE))
+    total = Counter()
+    for parts in step_parts(m):
+        total.update(parts)
+    assert total == Counter({(x.ldraw_id, x.ldraw_color): x.qty for x in bom(m)[0]})
+    assert ("973c002", 4) in total and not any(pid in ("3818", "3819", "3820") for pid, _ in total)
+
+
 def test_trademark_and_ldraw_credit_on_last_page(manual):
     _, _, m = manual
     html = m.html.read_text(encoding="utf-8")

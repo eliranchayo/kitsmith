@@ -50,10 +50,10 @@ By hand:
 2. Install Kitsmith:
 
    ```
-   uv tool install git+https://github.com/eliranchayo/kitsmith
+   uv tool install --python 3.12 git+https://github.com/eliranchayo/kitsmith
    ```
 
-   Or from a release wheel: `uv tool install <path or URL of kitsmith-X.Y.Z-py3-none-any.whl>`.
+   Or from a release wheel: `uv tool install --python 3.12 <path or URL of kitsmith-X.Y.Z-py3-none-any.whl>`.
 3. Run setup:
 
    ```
@@ -243,7 +243,7 @@ costs, so `shipping` is a flat estimate per store; set it to what your usual sto
 |---|---|---|
 | `N x <part>: <colour> -> <colour>` | Hidden parts changed colour because the original colour is short | Nothing; they can't be seen |
 | `N x <part> split into 2 x <part> each` | A part split into two smaller ones in the same colour | Nothing; it looks the same |
-| `<part> stays a loose part` | A minifig part that stores rarely sell loose | Check the stock note; a redesign may help |
+| `<part> stays a loose part` | A minifig part that stores rarely sell loose (its arm + hand colours aren't sold assembled) | Pick colours from `kitsmith torsos` |
 | `<store>: cart X below the store's minimum order` | That store has a minimum order you don't reach | Add parts, or leave the store out |
 | `stores pricing in <currency>` skipped | No exchange rate for that currency | Tell the maintainers; the stores were left out |
 
@@ -283,6 +283,7 @@ Kitsmith adds it to what was reported before, runs the order check again, and gi
 | `kitsmith status` | What is set up (never the key) |
 | `kitsmith new <folder>` | A workspace with agent files and a first scene |
 | `kitsmith parts <words>` | Search common parts (`--printed` to include printed ones) |
+| `kitsmith torsos` | Minifig arm + hand colours that stores sell as one assembled torso |
 | `kitsmith check <scene>` | The check gate |
 | `kitsmith render <scene>` | Design-loop previews in `out/preview/` |
 | `kitsmith build <scene>` | Stock, swaps, carts, manual (`--country`, `--mode`, `--abroad`, `--accept-buy-elsewhere`) |

@@ -42,11 +42,15 @@ def _elements(p: bl.Placement) -> list[bl.Element]:
 
 
 def step_parts(model: bl.LegoBuild) -> list[Counter[tuple[str, int]]]:
-    """Parts added in each step, flattened (a minifig counts as its parts)."""
+    """Parts added in each step. A minifig counts as the pieces stores sell it in (assembled legs, torso)."""
     out = []
     for step in model.steps:
         c: Counter[tuple[str, int]] = Counter()
         for p in step:
+            if is_minifig(p) and isinstance(p.content, bl.LegoBuild):
+                for x in bom(p.content)[0]:
+                    c[(x.ldraw_id, x.ldraw_color)] += x.qty
+                continue
             for e in _elements(p):
                 c[(e.ldraw_id, color_code(e.color))] += 1
         out.append(c)
@@ -119,6 +123,8 @@ def build_manual(model: bl.LegoBuild, ldr: Path, kit: KitConfig, lines: list[Bom
     title = html.escape(kit.name)
     bags = tuple(kit.bags) or (0,)
     n_bags = bag_of(len(model.steps) - 1, bags) if model.steps else 1
+    shown = {x.ldraw_id: x.contains[0] for x in lines if x.contains}  # picture of an assembled piece
+    names = {(x.ldraw_id, x.ldraw_color): x.name for x in lines}
 
     with Renderer(ldraw_lib) as r:
         pics = _Pics(r, img_dir / "parts")
@@ -150,7 +156,7 @@ def build_manual(model: bl.LegoBuild, ldr: Path, kit: KitConfig, lines: list[Bom
                 pics(pid, x.ldraw_color)
         for c in step_parts(model):
             for pid, col in c:
-                pics(pid, col)
+                pics(shown.get(pid, pid), col)
 
     note = (f'<div class="banner">{html.escape(banner)}</div>' if banner
             else f'<div class="banner warn">{PLAN_BANNER}</div>')
@@ -177,7 +183,8 @@ def build_manual(model: bl.LegoBuild, ldr: Path, kit: KitConfig, lines: list[Bom
     rows = []
     for b, c in sorted(bag_parts(model, bags).items()):
         rows.append(f"<h2>Bag {b}</h2>{HEAD}")
-        rows += [_row(pics(pid, col), q, pid, col, part_name(pid)) for (pid, col), q in sorted(c.items())]
+        rows += [_row(pics(shown.get(pid, pid), col), q, pid, col, names.get((pid, col)) or part_name(pid))
+                 for (pid, col), q in sorted(c.items())]
         rows.append("</table>")
     pages.append('<div class="page sorting bags"><h2>Sorting sheet by bag: count each part into its bag. '
                  "Anything short? Tell Kitsmith it is missing.</h2>" + "".join(rows) + "</div>")
@@ -199,7 +206,7 @@ def build_manual(model: bl.LegoBuild, ldr: Path, kit: KitConfig, lines: list[Bom
                                 f"{x.qty}x {html.escape(x.name)}</div>" for x in flines)
                 pages.append(f'<div class="page figure"><h2>Build the minifigure</h2><div class="parts">{plist}</div>'
                              f'<img src="{_img(figs[fi])}"></div>')
-        plist = "".join(f"<div class='p'>{pics(pid, col)}{q}x</div>" for (pid, col), q in
+        plist = "".join(f"<div class='p'>{pics(shown.get(pid, pid), col)}{q}x</div>" for (pid, col), q in
                         sorted(parts_by_step[i].items()))
         hint = "<div class='bag'>Dashed outline: the part goes behind what you see.</div>" if res.covered else ""
         pages.append(f'<div class="page step"><div><div class="num">{i + 1}</div>'

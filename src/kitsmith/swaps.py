@@ -51,7 +51,7 @@ def _matches(p: bl.Placement, line: BomLine) -> bool:
 
 def _stock_by_colour(report: StockReport, client: BrickOwlClient, line: BomLine) -> dict[int, int]:
     """Open stock of this part in every colour, keyed by LDraw colour code (minus what the BOM already needs)."""
-    design = client.design_for(line.ldraw_id)
+    design = line.bo_design or client.design_for(line.ldraw_id)
     if not design:
         return {}
     have: Counter[int] = Counter()
@@ -188,17 +188,14 @@ def visible_swaps(report: StockReport, client: BrickOwlClient, limit: int = 3) -
     a redesign, stores abroad, buy elsewhere."""
     qs = []
     for line in report.short:
-        stock_by = {} if line.bo_design else _stock_by_colour(report, client, line)
+        stock_by = _stock_by_colour(report, client, line)
         ok = sorted(((q, c) for c, q in stock_by.items() if q >= line.qty), reverse=True)[:limit]
         options = [f"{colour_name(c)} ({q} in stock)" for q, c in ok]
         away = abroad_note(report, line)
-        if line.bo_design and not away:
-            continue  # minifig roll-up: no colour change makes sense; it goes to buy-elsewhere with a notice
         steps = []
         if options:
             steps.append(f"switch colour to {', '.join(options)}")
-        if not line.bo_design:
-            steps.append("redesign that spot")
+        steps.append("redesign that spot" if not line.bo_design else "change the minifigure's colours")
         if away:
             steps.append(f"buy from stores abroad ({away} in stock; set abroad = true in kit.toml)")
         steps.append("buy it elsewhere")

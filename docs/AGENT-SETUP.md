@@ -5,7 +5,8 @@ You were asked to set up Kitsmith and help the user design a LEGO® kit. Do thes
 1. If `uv` is not installed, install it.
    - Windows: `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`
    - macOS / Linux: `curl -LsSf https://astral.sh/uv/install.sh | sh`
-2. Install Kitsmith: `uv tool install git+https://github.com/eliranchayo/kitsmith`.
+2. Install Kitsmith: `uv tool install --python 3.12 git+https://github.com/eliranchayo/kitsmith`.
+   Keep `--python 3.12`: one dependency (python-fcl) has no build for newer Python versions yet.
    If `kitsmith` is not found afterwards, run `uv tool update-shell`, or call it by its full path in the folder
    that `uv tool dir --bin` prints.
 3. Run `kitsmith setup --no-key`. It downloads the parts library and a headless browser (a few minutes).
@@ -17,5 +18,15 @@ You were asked to set up Kitsmith and help the user design a LEGO® kit. Do thes
    brickowl.com, key at brickowl.com/user/api_keys). Never ask for the key in the chat. Designing can start
    before the key is saved; it is only needed for live stock.
 7. Start the interview from `AGENTS.md`: ask what they want to build.
+
+## If something fails
+
+- `CERTIFICATE_VERIFY_FAILED` or `self-signed certificate in certificate chain`: the network inspects HTTPS
+  (company proxy, VPN, antivirus). Kitsmith checks certificates against the computer's own trust store, so
+  first update it: `uv tool install --python 3.12 --reinstall git+https://github.com/eliranchayo/kitsmith`,
+  then run setup again. If `uv` itself fails this way, add `--native-tls` to the uv command. Never turn
+  certificate checks off. If it still fails, ask the user to try another network (a phone hotspot).
+- A build error mentioning `python-fcl` or `fcl`: Kitsmith was installed on a Python newer than 3.12.
+  Reinstall with the command above.
 
 Full user guide: `docs/GUIDE.md`.

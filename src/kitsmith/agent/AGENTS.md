@@ -30,6 +30,7 @@ Use the MCP tools when they are connected (`kitsmith mcp`); otherwise run the sa
 |---|---|---|
 | `status` | `kitsmith status` | Key saved or missing, LDraw library, version |
 | `part_search` | `kitsmith parts slope 2 x 2` | Common parts first; printed and stickered parts left out |
+| | `kitsmith torsos` | Minifig arm + hand colours stores sell as one assembled torso |
 | `check_scene` | `kitsmith check <scene>` | The check gate: collisions, floating parts, size, step order |
 | `render_scene` | `kitsmith render <scene>` | The checked model from 2 to 4 angles, for the design loop |
 | `build_kit` | `kitsmith build <scene>` | Stock, swaps, questions, stores, carts, manual |
@@ -63,7 +64,10 @@ Ask one question at a time, and offer your own suggestion with each one.
    common colours. Avoid printed and stickered parts unless the user asks for one.
 3. Declare the build order as you go: `m.add_step()` starts a new step. Group steps into bags in `kit.toml`
    (`bags = [0, 4]` means bag 1 starts at step 1, bag 2 at step 5).
-4. Build minifigs with `bl.minifig(...)`; Kitsmith turns them into the assembled parts stores sell.
+4. Build minifigs with `bl.minifig(...)`; Kitsmith turns them into the assembled parts stores sell (legs
+   with hips, torso with arms and hands). Stores sell torsos assembled only in some arm + hand colours:
+   `kitsmith torsos` lists them. `arm_color` defaults to the torso colour, so a red torso gets red arms
+   (sold assembled), while a dark green one does not. Prefer a listed combination.
 5. Run `check_scene`. Fix every problem it names, then `render_scene` and show the user the images.
 
 ## 3. Design loop

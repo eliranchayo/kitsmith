@@ -174,4 +174,7 @@ async def report_missing(scene_dir: str, parts: list[str], offline_fixtures: str
 
 
 def serve() -> None:
+    from .net import use_system_certificates
+
+    use_system_certificates()
     server.run("stdio")

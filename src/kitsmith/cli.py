@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -65,6 +66,15 @@ def _parts(args) -> int:
         print(f"{h['ldraw_id']:<12} {h['name']}  [{h['category']}]")
     if not hits:
         print("No parts found. Try fewer words, e.g. `kitsmith parts slope 2 x 2`.")
+    return 0
+
+
+def _torsos(args) -> int:
+    from .tools import torso_combos
+
+    print("Minifig torsos sold assembled (torso in any colour) with these arms and hands:")
+    for c in torso_combos():
+        print(f"  {c['arms']} arms, {c['hands']} hands  ({c['bricklink_id']})")
     return 0
 
 
@@ -142,7 +152,8 @@ def _setup(args) -> int:
     print("Kitsmith setup: 3 parts. Safe to run again at any time.\n")
     print(f"[1/3] LDraw parts library (the part shapes, about 140 MB once): {ensure_ldraw_library()}")
     print("[2/3] Headless Chromium (draws the renders and the manual PDF)")
-    r = subprocess.run([sys.executable, "-m", "playwright", "install", "chromium-headless-shell"])
+    env = {**os.environ, "NODE_USE_SYSTEM_CA": "1"}  # trust the OS certificate store here too
+    r = subprocess.run([sys.executable, "-m", "playwright", "install", "chromium-headless-shell"], env=env)
     if r.returncode:
         raise KitsmithError("Could not install headless Chromium (playwright install chromium-headless-shell)")
     print("      ready")
@@ -174,6 +185,9 @@ def _setup(args) -> int:
 def main(argv: list[str] | None = None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[attr-defined]
+    from .net import use_system_certificates
+
+    use_system_certificates()
     ap = argparse.ArgumentParser(prog="kitsmith", description="LEGO® kit builder: model -> carts -> manual")
     sub = ap.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("check", help="run the check gate on a scene folder and write out/model.ldr")
@@ -208,6 +222,8 @@ def main(argv: list[str] | None = None) -> int:
     pa.add_argument("--limit", type=int, default=20)
     pa.add_argument("--printed", action="store_true", help="include printed and stickered variants")
     pa.set_defaults(fn=_parts)
+    to = sub.add_parser("torsos", help="arm + hand colours stores sell as an assembled minifig torso")
+    to.set_defaults(fn=_torsos)
     r = sub.add_parser("render", help="design-loop preview: the checked model from 2-4 angles (out/preview/)")
     r.add_argument("scene")
     r.add_argument("--view", action="append", choices=["front34", "right34", "front", "top"])

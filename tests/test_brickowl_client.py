@@ -110,3 +110,15 @@ def test_availability_asks_home_country_and_world(tmp_path, monkeypatch):
     offers = HttpBrickOwl(Config(brickowl_key=Secret(KEY)), cache=tmp_path / "c").availability("763649", "IL")
     assert len(seen) == 2 and any("store_country=IL" in u for u in seen)
     assert sorted(o.store_id for o in offers) == ["1", "2"]  # merged, the IL lot only once
+
+
+def test_forbidden_call_is_not_called_a_bad_key(tmp_path, monkeypatch):
+    def forbidden(req, timeout=0):
+        raise urllib.error.HTTPError(req.full_url, 403, "Forbidden", {}, io.BytesIO(b"{}"))
+
+    monkeypatch.setattr("urllib.request.urlopen", forbidden)
+    client = HttpBrickOwl(Config(brickowl_key=Secret(KEY)), cache=tmp_path / "c")
+    with pytest.raises(KitsmithError) as e:
+        client._get("catalog/lookup", "x", boid="1")
+    assert "does not allow catalog/lookup" in str(e.value) and "rejected" not in str(e.value)
+    assert KEY not in str(e.value)

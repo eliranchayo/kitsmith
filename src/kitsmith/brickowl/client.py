@@ -183,8 +183,11 @@ class HttpBrickOwl(_Lookups):
             with urllib.request.urlopen(req, timeout=30) as r:
                 data = json.loads(r.read().decode("utf-8"))
         except urllib.error.HTTPError as e:
-            if e.code in (401, 403):
+            if e.code == 401:
                 raise KitsmithError("Brick Owl rejected the key. Run: kitsmith setup") from None
+            if e.code == 403:
+                raise KitsmithError(f"Brick Owl does not allow {path} for this key (HTTP 403). The key itself works; "
+                                    "this one call is not open to it.") from None
             raise KitsmithError(f"Brick Owl {path} failed: HTTP {e.code}") from None
         except urllib.error.URLError as e:
             raise KitsmithError(f"Can't reach Brick Owl ({e.reason}). Check the connection and try again.") from None

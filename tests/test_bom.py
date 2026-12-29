@@ -45,9 +45,9 @@ def test_minifig_rolled_up_to_sold_lots():
     assert legs.qty == 1 and legs.bo_design == "863328"
     assert set(legs.contains) == {"3815b", "3816c", "3817c"}
     assert not any(x.ldraw_id in {"3815b", "3816c", "3817c"} for x in lines)
-    # torso stays loose for now, and says so
-    assert ("973", 4) in by
-    assert any("973" in n.what for n in notices)
+    # red torso with red arms and yellow hands: one assembled torso, like the stores sell it
+    assert by[("973c002", 4)].contains == ("973", "3818", "3819", "3820", "3820")
+    assert ("973", 4) not in by and not notices
 
 
 def test_rollup_keeps_loose_parts_when_colours_differ():
@@ -63,3 +63,36 @@ def test_bom_csv_round_trip(tmp_path):
     p = tmp_path / "bom.csv"
     write_bom_csv(lines, p)
     assert read_bom_csv(p) == lines
+
+
+def _figure_scene(*figs):
+    import bricklayer as bl
+
+    m = bl.LegoBuild()
+    m.add(bl.plate(8, 8, bl.Color.GREEN), (0, 0, 0))
+    for k, f in enumerate(figs):
+        m.add(f, (k * 3, 2, bl.PLATE))
+    return m
+
+
+def test_torso_rolled_up_to_the_assembly_stores_sell():
+    import bricklayer as bl
+
+    lines, notices = bom(_figure_scene(bl.minifig(torso_color=bl.Color.RED)))  # red arms, yellow hands
+    torso = [x for x in lines if x.ldraw_id == "973c002"]
+    assert len(torso) == 1 and torso[0].ldraw_color == 4 and torso[0].bo_design and torso[0].qty == 1
+    assert not any(x.ldraw_id in ("973", "3818", "3819", "3820") for x in lines)
+    assert sum(x.part_count for x in lines) == 1 + 9  # base plate + all 9 minifig parts, nothing lost
+    assert not notices
+
+
+def test_torso_pairs_each_figure_with_its_own_arms():
+    import bricklayer as bl
+
+    a = bl.minifig(torso_color=bl.Color.WHITE, arm_color=bl.Color.RED)  # red arms: sold as 973c002
+    b = bl.minifig(torso_color=bl.Color.RED, arm_color=bl.Color.DARK_GREEN)  # no assembly: stays loose
+    lines, notices = bom(_figure_scene(a, b))
+    assert [(x.ldraw_id, x.ldraw_color) for x in lines if x.ldraw_id == "973c002"] == [("973c002", 15)]
+    loose = {(x.ldraw_id, x.ldraw_color): x.qty for x in lines if x.ldraw_id in ("973", "3818", "3819", "3820")}
+    assert loose == {("973", 4): 1, ("3818", 288): 1, ("3819", 288): 1, ("3820", 14): 2}
+    assert any("stays a loose part" in n.what for n in notices)

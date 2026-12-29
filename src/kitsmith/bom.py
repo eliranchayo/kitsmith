@@ -1,6 +1,8 @@
 """Parts list (BOM) from a checked model, with minifig parts rolled up into the lots stores actually sell.
 
 Spike 2 (28.12.26): loose minifig hips, legs and bare torsos had 0 Israeli stores, assembled legs had 4.
+Torso lookup (29.12.26): stores sell plain torsos assembled with arms and hands, one Brick Owl item per
+(arm colour, hand colour), the torso colour as its colour variant (data/torso_assemblies.csv).
 """
 
 from __future__ import annotations
@@ -78,6 +80,44 @@ def part_name(ldraw_id: str) -> str:
         return ldraw_id
 
 
+TORSO_UNIT = ("973", "3818", "3819", "3820", "3820")  # torso, right arm, left arm, two hands
+
+
+@cache
+def _torso_assemblies() -> dict[tuple[int, int], tuple[str, str, str]]:
+    """(arm colour, hand colour) -> (BrickLink id, Brick Owl design, name)."""
+    text = resources.files("kitsmith.data").joinpath("torso_assemblies.csv").read_text(encoding="utf-8")
+    return {(int(r["arm_colour"]), int(r["hand_colour"])): (r["bl_id"], r["bo_design"], r["name"])
+            for r in csv.DictReader(text.splitlines())}
+
+
+def _torso_units(model: bl.LegoBuild) -> Counter[tuple[str, str, str, int]]:
+    """Each figure's torso, arms and hands as one assembled torso, when stores sell that colour combination.
+    Figures are matched one by one, so a torso is never paired with another figure's arms."""
+    units: Counter[tuple[str, str, str, int]] = Counter()
+
+    def walk(b: bl.LegoBuild) -> None:
+        for p in b.placements:
+            sub = p.content
+            if not isinstance(sub, bl.LegoBuild):
+                continue
+            els = Counter((q.content.ldraw_id, color_code(q.content.color)) for q in sub.flattened_placements)
+            torsos = [c for (pid, c), n in els.items() if pid == "973" for _ in range(n)]
+            if len(torsos) != 1:
+                walk(sub)  # a scene part holding several figures: look inside
+                continue
+            arm_r = [c for (pid, c), n in els.items() if pid == "3818" for _ in range(n)]
+            arm_l = [c for (pid, c), n in els.items() if pid == "3819" for _ in range(n)]
+            hands = [c for (pid, c), n in els.items() if pid == "3820" for _ in range(n)]
+            if len(arm_r) == len(arm_l) == 1 and arm_r == arm_l and len(hands) == 2 and hands[0] == hands[1]:
+                found = _torso_assemblies().get((arm_r[0], hands[0]))
+                if found:
+                    units[(*found, torsos[0])] += 1
+
+    walk(model)
+    return units
+
+
 def bom(model: bl.LegoBuild) -> tuple[list[BomLine], list[Notice]]:
     counts: Counter[tuple[str, int]] = Counter()
     for p in model.flattened_placements:
@@ -86,6 +126,11 @@ def bom(model: bl.LegoBuild) -> tuple[list[BomLine], list[Notice]]:
 
     lines: list[BomLine] = []
     notices: list[Notice] = []
+    for (bl_id, design, name, torso_colour), n in sorted(_torso_units(model).items()):
+        lines.append(BomLine(bl_id, torso_colour, name, n, bo_design=design, contains=TORSO_UNIT))
+        arm, hand = next(k for k, v in _torso_assemblies().items() if v[0] == bl_id)
+        for pid, c in (("973", torso_colour), ("3818", arm), ("3819", arm), ("3820", hand), ("3820", hand)):
+            counts[(pid, c)] -= n
     for ru in _rollups():
         colours = {c for (pid, c) in counts if any(pid in s for s in ru.slots)}
         for c in sorted(colours):

@@ -167,3 +167,13 @@ def missing_parts(scene: Scene, specs: list[str]) -> dict[tuple[str, int], int]:
         code = colour_code(col)
         also[(pid.strip(), code)] = also.get((pid.strip(), code), 0) + qty
     return also
+
+
+def torso_combos() -> list[dict]:
+    """Arm + hand colours that stores sell as one assembled torso (any torso colour). Other combinations
+    stay loose parts, which stores rarely have."""
+    from .bom import _torso_assemblies
+    from .swaps import colour_name
+
+    return [{"arms": colour_name(a), "hands": colour_name(h), "bricklink_id": v[0]}
+            for (a, h), v in sorted(_torso_assemblies().items(), key=lambda kv: (colour_name(kv[0][0]), kv[0][1]))]
