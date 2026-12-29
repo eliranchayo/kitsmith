@@ -34,10 +34,9 @@ def main(country: str = "IL") -> None:
     def get(path: str, name: str, **params):
         try:
             return bo._get(path, name, _ttl=0, **params)
-        except KitsmithError as e:
-            report["errors"].append(f"{path} {params}: {e}")
-            if "rejected the key" in str(e):
-                sys.exit(str(e))
+        except KitsmithError as e:  # search/lookup can be refused for a key that may read stock: note it, go on
+            msg = "not allowed for this key" if "rejected the key" in str(e) else str(e)
+            report["errors"].append(f"{path} {params}: {msg}")
             return None
 
     for q in SEARCHES:  # catalog/search may not exist for every key; errors are recorded, not fatal
@@ -52,7 +51,10 @@ def main(country: str = "IL") -> None:
 
     seen_variants: set[str] = set()
     for design in designs:
-        offers = bo.availability(design, country)
+        try:
+            offers = bo.availability(design, country)
+        except KitsmithError as e:
+            sys.exit(f"Stock lookup failed for {design}: {e}")
         by_colour: dict[str, dict] = defaultdict(lambda: {"home_stores": set(), "home_qty": 0, "world_qty": 0,
                                                           "boids": set()})
         for o in offers:
@@ -83,7 +85,9 @@ def main(country: str = "IL") -> None:
         for c, r in list(colours.items())[:12]:
             print(f"    colour {c:>4} (LDraw {r['ldraw_colour']}): {r['home_stores']} store(s) here, "
                   f"{r['home_qty']} here / {r['world_qty']} worldwide")
-    print(f"Lookups: {len(report['lookups'])}, searches: {len(report['searches'])}, errors: {len(report['errors'])}")
+    print(f"Lookups: {len(report['lookups'])}, searches: {len(report['searches'])}")
+    for e in report["errors"][:6]:
+        print(f"  skipped: {e}")
     print(f"Saved {out}")
 
 
