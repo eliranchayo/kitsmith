@@ -208,3 +208,40 @@ def test_pointer_sits_on_a_real_part_of_the_group():
 
     pts = [(0, 0), (40, 0), (80, 0)]
     assert pointer_targets(pts) == [(40, 0)]  # the part nearest the middle, never empty space
+
+
+@needs_lib
+def test_transparent_renders_have_no_backdrop(tmp_path):
+    """Manual pictures sit on the page itself: corners fully clear, the part solid, grey bricks included."""
+    with Renderer(LIB, transparent=True) as r:
+        png = r.render_part("3001", 72, tmp_path / "3001-72.png")  # dark bluish grey, close to the old backdrop
+    im = Image.open(png)
+    assert im.mode == "RGBA"
+    assert im.getpixel((0, 0))[3] == 0 and im.getpixel((159, 159))[3] == 0
+    assert im.getpixel((80, 80))[3] == 255
+
+
+def test_overlays_keep_a_clear_background(tmp_path):
+    from PIL import ImageDraw
+
+    from kitsmith.render.overlay import content_box, outline_boxes
+
+    img = Image.new("RGBA", (400, 300), (0, 0, 0, 0))
+    ImageDraw.Draw(img).rectangle([100, 120, 299, 159], fill=(220, 0, 0, 255))
+    p = tmp_path / "c.png"
+    img.save(p)
+    assert content_box(p, margin=10) == (90, 110, 310, 170)  # found by its alpha, not by colour
+    draw_pointer(p, (200, 140))
+    outline_boxes(p, [(120, 125, 180, 150)])
+    out = Image.open(p)
+    assert out.mode == "RGBA" and out.getpixel((5, 295))[3] == 0  # still see-through after drawing
+
+
+@needs_lib
+def test_a_grey_cached_part_picture_is_redrawn_clear(tmp_path):
+    """Older builds left part pictures with the grey backdrop in out/: a see-through build draws them again."""
+    with Renderer(LIB) as r:
+        png = r.render_part("3001", 4, tmp_path / "3001-4.png")
+    with Renderer(LIB, transparent=True) as r:
+        png = r.render_part("3001", 4, tmp_path / "3001-4.png")
+    assert Image.open(png).getpixel((0, 0))[3] == 0

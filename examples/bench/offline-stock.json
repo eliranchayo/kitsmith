@@ -12,7 +12,9 @@
    "qty": 20,
    "condition": "new",
    "currency": "ILS",
-   "minimum_order": 0.0
+   "minimum_order": 0.0,
+   "lot_id": "9069756",
+   "store_url": "https://example-store-a.example"
   },
   {
    "boid": "763649-38",
@@ -25,7 +27,9 @@
    "qty": 20,
    "condition": "new",
    "currency": "ILS",
-   "minimum_order": 0.0
+   "minimum_order": 0.0,
+   "lot_id": "9115715",
+   "store_url": "https://example-store-a.example"
   },
   {
    "boid": "763649-38",
@@ -38,7 +42,9 @@
    "qty": 20,
    "condition": "new",
    "currency": "ILS",
-   "minimum_order": 0.0
+   "minimum_order": 0.0,
+   "lot_id": "9822530",
+   "store_url": "https://example-store-b.example"
   },
   {
    "boid": "763649-97",
@@ -51,7 +57,9 @@
    "qty": 20,
    "condition": "new",
    "currency": "ILS",
-   "minimum_order": 0.0
+   "minimum_order": 0.0,
+   "lot_id": "9781144",
+   "store_url": "https://example-store-a.example"
   },
   {
    "boid": "515555-82",
@@ -64,7 +72,9 @@
    "qty": 20,
    "condition": "new",
    "currency": "ILS",
-   "minimum_order": 0.0
+   "minimum_order": 0.0,
+   "lot_id": "9128021",
+   "store_url": "https://example-store-a.example"
   },
   {
    "boid": "515555-82",
@@ -77,7 +87,9 @@
    "qty": 20,
    "condition": "new",
    "currency": "ILS",
-   "minimum_order": 0.0
+   "minimum_order": 0.0,
+   "lot_id": "9704148",
+   "store_url": "https://example-store-b.example"
   },
   {
    "boid": "511179-61",
@@ -90,7 +102,9 @@
    "qty": 20,
    "condition": "new",
    "currency": "ILS",
-   "minimum_order": 0.0
+   "minimum_order": 0.0,
+   "lot_id": "9282556",
+   "store_url": "https://example-store-a.example"
   }
  ]
 }

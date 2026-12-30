@@ -19,7 +19,7 @@ import { RoomEnvironment } from './vendor/three/RoomEnvironment.js';
 
 const BG = 0x7d7a76;
 let W = 1100, H = 880;
-const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true });
 renderer.setPixelRatio(1);
 renderer.toneMapping = THREE.NeutralToneMapping;
 document.body.appendChild(renderer.domElement);
@@ -36,6 +36,8 @@ const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -100000, 100000);
 let model = null, parts = [], box = new THREE.Box3();
 
 function setSize(w, h) { W = w; H = h; renderer.setSize(W, H); }
+// clear = true: no backdrop, the PNG is see-through around the model (manual pictures sit on the page)
+function setClear(on) { scene.background = on ? null : new THREE.Color(BG); renderer.setClearColor(0x000000, on ? 0 : 1); }
 setSize(W, H);
 
 async function load(url) {
@@ -148,7 +150,7 @@ function visiblePixels(views, upToStep = null) {
   return counts;
 }
 
-window.kitsmith = { setSize, load, render, visiblePixels };
+window.kitsmith = { setSize, setClear, load, render, visiblePixels };
 window.kitsmithReady = true;
 </script>
 </body>

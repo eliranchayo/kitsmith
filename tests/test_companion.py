@@ -57,10 +57,12 @@ def test_showcase_has_no_carts_and_links_to_kitsmith(kit):
     assert 'href="manual-print-A4.pdf"' in text
 
 
-def test_footer_links_and_short_credit(kit):
+def test_header_credits_links_and_short_credit(kit):
     _, _, _, page, show = kit
     for text in (page.read_text(encoding="utf-8"), show.read_text(encoding="utf-8")):
-        foot = text.split("<footer")[1].split("</footer>")[0]
+        assert "<footer" not in text  # the credits moved into the header band
+        foot = text.split('<div class="credits"')[1].split("</div>")[0]
+        assert text.index('class="credits"') < text.index("</header>")
         assert "Built with" in foot and 'class="heart"' in foot
         assert "https://github.com/eliranchayo/kitsmith" in foot and "https://www.linkedin.com/in/eliran-chayo" in foot
         assert "LDraw" not in foot and "trademark" not in foot
@@ -212,9 +214,12 @@ def test_tabs_progress_and_parts_checklist(kit):
         assert pg.is_visible("#view-buy")
         pg.evaluate(f"kitsmithPage.show({len(manual.steps) + 1})")
         assert pg.evaluate("kitsmithPage.turning") is True  # the finished build turns on its own
+        label = pg.inner_text("#themeToggle").strip()
+        assert label in ("Dark mode", "Light mode")  # a word, not only an icon
         pg.click("#themeToggle")
         theme = pg.evaluate("document.documentElement.dataset.theme")
         assert theme in ("light", "dark")
+        assert pg.inner_text("#themeToggle").strip() != label
         pg.reload()
         assert pg.evaluate("document.documentElement.dataset.theme") == theme  # the choice is remembered
         pg2 = ctx.new_page()
@@ -222,3 +227,78 @@ def test_tabs_progress_and_parts_checklist(kit):
         pg2.wait_for_function("window.kitsmithPage && window.kitsmithPage.ready", timeout=60_000)
         assert pg2.locator("#tab-buy").count() == 0
         b.close()
+
+
+def test_one_clear_typeface_and_no_heat_colours(kit):
+    _, manual, _, page, _ = kit
+    text = page.read_text(encoding="utf-8")
+    assert "font-family:'Kitsmith Sans'" in text and "font-weight:200 800" in text
+    assert "Kitsmith Display" not in text and "Fredoka" not in text
+    assert "var(--red), var(--yellow)" not in text  # progress bars are not a red-to-yellow heat scale
+    html = manual.html.read_text(encoding="utf-8")
+    assert "font-family:'Kitsmith Sans'" in html  # the manual uses the same face
+
+
+def test_zoom_button_says_what_it_does(kit):
+    from playwright.sync_api import sync_playwright
+
+    _, manual, _, page, _ = kit
+    with sync_playwright() as pw:
+        b = pw.chromium.launch(headless=True)
+        pg = b.new_page()
+        pg.goto(page.resolve().as_uri())
+        pg.wait_for_function("window.kitsmithPage && window.kitsmithPage.ready", timeout=60_000)
+        pg.evaluate("kitsmithPage.show(2)")
+        wide = pg.evaluate("kitsmithPage.frame()")
+        assert pg.inner_text("#zoom").strip() == "Zoom in on new parts"
+        pg.click("#zoom")
+        assert pg.inner_text("#zoom").strip() == "Zoom out"
+        pg.wait_for_timeout(700)
+        assert pg.evaluate("kitsmithPage.frame()") <= wide + 1e-6  # never wider than the step view
+        pg.evaluate(f"kitsmithPage.show({len(manual.steps) + 1})")
+        assert not pg.is_visible("#zoom")  # the finished build always shows whole
+        b.close()
+
+
+def test_see_through_pictures_keep_their_dark_bricks():
+    import base64
+    import io
+
+    from PIL import Image, ImageDraw
+
+    from kitsmith.companion import _clear
+
+    img = Image.new("RGBA", (120, 120), (0, 0, 0, 0))
+    ImageDraw.Draw(img).rectangle([30, 30, 90, 90], fill=(12, 12, 14, 255))  # near-black: as dark as the clear pixels
+    buf = io.BytesIO()
+    img.save(buf, "PNG")
+    out = Image.open(io.BytesIO(base64.b64decode(_clear(buf.getvalue()).split(",", 1)[1])))
+    assert out.getpixel((60, 60))[3] == 255
+
+
+def test_saved_picture_is_a_still_shot_with_a_footer(kit):
+    import base64
+    import io
+
+    from PIL import Image
+    from playwright.sync_api import sync_playwright
+
+    _, manual, _, page, _ = kit
+    with sync_playwright() as pw:
+        b = pw.chromium.launch(headless=True)
+        pg = b.new_page()
+        pg.goto(page.resolve().as_uri())
+        pg.wait_for_function("window.kitsmithPage && window.kitsmithPage.ready", timeout=60_000)
+        pg.evaluate(f"kitsmithPage.show({len(manual.steps) + 1})")
+        pg.wait_for_timeout(300)
+        one = pg.evaluate("kitsmithPage.picture()")
+        pg.wait_for_timeout(600)  # the turntable keeps turning on screen
+        two = pg.evaluate("kitsmithPage.picture()")
+        b.close()
+    assert one == two  # the same still shot, whatever the turntable shows
+    im = Image.open(io.BytesIO(base64.b64decode(one.split(",", 1)[1]))).convert("RGB")
+    assert im.size == (1600, 1320)  # the shot plus a 120 px footer
+    assert im.getpixel((5, 1310)) == (42, 45, 51)  # charcoal footer band
+    shot = im.crop((0, 0, 1600, 1200))
+    box = Image.eval(shot.convert("L"), lambda v: 255 if v < 150 else 0).getbbox()  # the model's outline
+    assert box and ((box[2] - box[0]) > 1600 * 0.6 or (box[3] - box[1]) > 1200 * 0.6)  # a good, tight zoom

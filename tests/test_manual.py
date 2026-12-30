@@ -37,10 +37,19 @@ def pdf_pages(path):
     return len(re.findall(rb"/Type\s*/Page[^s]", path.read_bytes()))
 
 
+def _sections(html):
+    """The step blocks, each cut at its own end (a page may hold two)."""
+    return [x.split("</section>")[0] for x in html.split('<section class="step"')[1:]]
+
+
 def test_manual_page_count(manual):
     scene, _, m = manual
     steps = len(scene.model.steps)
-    assert m.pages == 1 + 1 + 1 + steps + 1  # cover, by store, count sheet, steps, final (one bag: no labels)
+    html = m.html.read_text(encoding="utf-8")
+    step_pages = html.count('class="page steps ')
+    assert len(_sections(html)) == steps
+    assert (steps + 1) // 2 <= step_pages <= steps
+    assert m.pages == 1 + 1 + 1 + step_pages + 1  # cover, by store, count sheet, step pages, final (one bag)
     assert pdf_pages(m.print_pdf) >= m.pages  # long sorting sheets may run onto extra pages
     assert pdf_pages(m.reading_pdf) >= m.pages
 
@@ -93,9 +102,13 @@ def test_sorting_sheet_lists_every_store_line(manual):
         assert x.name in sorting
 
 
-def test_cover_says_plan_not_order(manual):
+def test_sorting_sheet_says_plan_not_order(manual):
     _, _, m = manual
-    assert "follows the plan, not a checked order" in m.html.read_text(encoding="utf-8")
+    html = m.html.read_text(encoding="utf-8")
+    sorting = html.split('class="page sorting store"', 1)[1].split('class="page', 1)[0]
+    assert "follows the plan, not a checked order" in sorting
+    cover = html.split('class="page cover"')[1].split('class="page')[0]
+    assert "follows the plan" not in cover
 
 
 def test_one_bag_kit_has_no_bag_labels(manual):
@@ -105,7 +118,7 @@ def test_one_bag_kit_has_no_bag_labels(manual):
     assert 'class="page sorting bags"' in html
     assert 'class="label"' not in html
     assert "Count sheet" in html and "into its bag" not in html
-    assert "Bag 1" not in "".join(html.split('class="page step"')[1:])
+    assert "Bag 1" not in "".join(_sections(html)) and "Open bag" not in html
 
 
 def test_bag_parts_split_by_kit_bags(bench_dir):
@@ -132,7 +145,8 @@ def test_minifig_page(tmp_path):
     res = build_manual(m, KitConfig(name="Fig"), lines, plan, tmp_path / "manual", LIB, banner="Checked")
     html = res.html.read_text(encoding="utf-8")
     assert "Build the minifigure" in html and "Checked" in html
-    assert res.pages == 3 + 1 + 2 + 1  # cover, store, count sheet + figure + 2 steps + final (one bag)
+    assert len(_sections(html)) == 2
+    assert res.pages == 3 + 1 + html.count('class="page steps ') + 1  # cover, store, count + figure + steps + final
     figure = html[html.index("Build the minifigure"):]
     figure = figure[:figure.index('class="page')]
     assert "hips and legs assembled" in figure and "Minifig Hips" not in figure  # as the stores sell it
@@ -176,12 +190,13 @@ def test_logo_manual_has_small_steps(tmp_path):
     res = build_manual(m, KitConfig(name="Logo", bags=(0, 2), size_labels=True), lines, plan, tmp_path / "man", LIB)
     split, _ = split_steps(m, (0, 2))
     html = res.html.read_text(encoding="utf-8")
-    assert html.count('class="page step"') == len(split.steps) >= 7
+    sections = _sections(html)
+    assert len(sections) == len(split.steps) >= 7
     assert all(len(g) <= 6 for g in split.steps)
-    assert "Bag 2" in html.split('class="page step"')[-1]  # the agent's step 3 is still bag 2
-    assert "Bag 2" not in html.split('class="page step"')[-2]
+    assert "Bag 2" in sections[-1]  # the agent's step 3 is still bag 2
+    assert "Bag 2" not in sections[-2]
     assert (tmp_path / "man" / "steps.ldr").exists()
-    first = html.split('class="page step"')[3]  # a red page: 1 x 1 bricks
+    first = sections[2]  # a red step: 1 x 1 bricks
     assert "<span class='size'>1 x 1</span>" in first  # size label under the part picture
     from PIL import Image
 
@@ -210,3 +225,64 @@ def test_manual_keeps_step_data_for_the_kit_page(manual):
     first = m.steps[0][0]
     assert first.pic.startswith("data:image/png;base64,") and first.name and first.colour
     assert m.ldr.name == "steps.ldr" and m.ldr.exists() and m.hero.exists()
+
+
+@pytest.fixture(scope="module")
+def logo_manual(tmp_path_factory):
+    from kitsmith.scene import KitConfig
+
+    d = tmp_path_factory.mktemp("lg")
+    m = logo(minifig=True)
+    lines, _ = bom(m)
+    fake = FakeBrickOwl([offer(x, "S", 99, 1.0) for x in lines])
+    plan = pick_stores(lines, stock(lines, fake, "IL"), home="IL")
+    res = build_manual(m, KitConfig(name="Logo", bags=(0, 2)), lines, plan, d / "man", LIB)
+    return m, res, res.html.read_text(encoding="utf-8")
+
+
+def test_small_steps_share_a_page(logo_manual):
+    _, _, html = logo_manual
+    pages = [x.split('<div class="page', 1)[0] for x in html.split('<div class="page steps ')[1:]]
+    per_page = [p.count('<section class="step"') for p in pages]
+    assert max(per_page) == 2 and min(per_page) >= 1
+    assert len(pages) < len(_sections(html))  # fewer pages than steps
+
+
+def test_every_step_page_shows_where_you_are(logo_manual):
+    _, res, html = logo_manual
+    n = len(res.steps)
+    pages = [x.split('<div class="page', 1)[0] for x in html.split('<div class="page steps ')[1:]]
+    assert all(f" of {n}</span>" in p and 'class="prog"' in p for p in pages)
+    assert f"Step {n} of {n}</span>" in pages[-1] or f"and {n} of {n}</span>" in pages[-1]
+
+
+def test_a_new_bag_opens_on_its_own_page(logo_manual):
+    _, _, html = logo_manual
+    assert html.count('class="page bag-open"') == 2
+    second = html.split('class="page bag-open"')[2]
+    nxt = second.split('<section class="step"', 1)[1].split("</section>")[0]
+    assert "Open bag 2" in second.split('class="page', 1)[0] and "Bag 2" in nxt  # straight before bag 2 starts
+
+
+def test_pictures_sit_on_the_page_without_a_backdrop(logo_manual):
+    import base64
+    import io
+
+    from PIL import Image
+
+    _, res, html = logo_manual
+    for png in (res.hero, res.step_images[0]):
+        im = Image.open(png)
+        assert im.mode == "RGBA" and im.getpixel((0, 0))[3] == 0
+    pic = next(p.pic for s in res.steps for p in s if p.pic)
+    im = Image.open(io.BytesIO(base64.b64decode(pic.split(",", 1)[1])))
+    assert im.mode == "RGBA" and im.getpixel((0, 0))[3] == 0
+    assert "font-family:'Kitsmith Sans'" in html
+
+
+def test_cover_band_and_a_finished_page(logo_manual):
+    _, _, html = logo_manual
+    cover = html.split('class="page cover"')[1].split('class="page')[0]
+    assert 'class="band"' in cover and 'class="chips"' in cover
+    final = html.rsplit('class="page final"', 1)[1]
+    assert "Done!" in final and "Built with Kitsmith" in final and 'class="studs"' in final

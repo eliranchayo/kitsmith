@@ -1,6 +1,6 @@
 <div align="center">
 
-# Kitsmith
+<h1><img src="docs/brand/logo.png" alt="Kitsmith" width="240"></h1>
 
 **From an idea to a LEGO® kit you can actually buy and build.**
 
@@ -12,7 +12,7 @@ Describe a scene or share a photo with your AI agent. Kitsmith turns it into a c
 ![MCP](https://img.shields.io/badge/agents-MCP%20%2B%20AGENTS.md-8A2BE2)
 [![MIT licence](https://img.shields.io/badge/licence-MIT-2ea44f)](LICENSE)
 
-[Kickstart](#-kickstart-paste-this-into-your-agent) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Example](#from-idea-to-manual-an-example) · [User guide](docs/GUIDE.md)
+[Kickstart](#-kickstart-paste-this-into-your-agent) · [Good at](#what-kitsmith-is-good-at-and-what-it-isnt) · [How it works](#how-it-works) · [Kit page](#your-kit-page) · [Example](#from-idea-to-manual-an-example) · [User guide](docs/GUIDE.md)
 
 <img src="docs/images/hero.png" alt="A reading-corner model next to its manual: cover, sorting sheet by store, and a step page with a pointer" width="100%">
 
@@ -36,8 +36,28 @@ Designing your own build is the fun part. Then comes the rest: which parts is it
 - 🧱 **Real parts only.** Every model is built with [BrickLayer](https://github.com/AvaLovelace1/brickwright) and goes through a check gate: no collisions, nothing floating, every step buildable in order.
 - 🛒 **Designed around stock.** Live [Brick Owl](https://www.brickowl.com) stock in your country. Hidden bricks change colour on their own; anything you'd see is asked first.
 - ✅ **Carts that add up.** One wanted list per store, read back from disk and totalled against the parts list before you get them.
-- 📖 **A real manual.** Cover, sorting sheets by store and by bag, bag labels, minifig pages, and step pages with a pointer on every new part. A4 to print, landscape to read on screen.
+- 🖥️ **A kit page.** One file you open in any browser, no internet needed: turn the model in 3D step by step, one cart button per store, a parts checklist for sorting, light and dark mode.
+- 📖 **A real manual.** Cover, sorting sheets by store and by bag, bag labels, a page for each new bag, minifig pages, and step pages with a pointer on every new part (small steps share a page). A4 to print, landscape to read on screen.
 - 📦 **Checks what arrived.** After checkout, Kitsmith compares your order with the plan and rebuilds the manual from what you actually bought.
+
+## What Kitsmith is good at (and what it isn't)
+
+Kitsmith builds with real bricks at a small scale, so it does best with bold, simple shapes.
+
+**Good at**
+
+- Logos, symbols and short words, standing on a plate
+- Small scenes: a reading corner, a bus stop, a desk, a shop front
+- Chunky objects: a bench, a mug, a little house, a car
+- A gift built around one thing people will recognise: a colour, a badge, a shape
+
+**Not for**
+
+- Faces and portraits. A close-up photo of your family won't become a recognisable likeness: a face needs far more detail than a small kit has. Put people in as minifigures instead.
+- Photo-real detail, smooth curves, or large models with hundreds of pieces
+- Flat photo mosaics (not supported yet)
+
+The examples below run from 7 to 49 pieces, which is where Kitsmith is tested most.
 
 ## How it works
 
@@ -46,6 +66,25 @@ Designing your own build is the fun part. Then comes the rest: which parts is it
 You and your agent own the creative part: what to make and how it looks. Kitsmith's code owns everything that has to be right: parts, collisions, step order, stock, carts and the manual.
 
 When a part can't be bought, you get the options in this order: another colour that's in stock, a redesign of that spot, stores in other countries, or a "buy elsewhere" list. Kitsmith never picks a visible change for you.
+
+## Your kit page
+
+Every build writes `out/kit.html`: one file with everything inside, so it opens from your disk in any browser and works offline. It's the first thing to open after a build.
+
+<img src="docs/images/reading-corner-kit-build.png" alt="The kit page: the reading corner at step 6 in 3D, the parts to add in a callout, the step controls" width="100%">
+
+| Buy the parts | Sort your parts | Dark mode | On a phone |
+|---|---|---|---|
+| <img src="docs/images/reading-corner-kit-buy.png" alt="Buy tab: one cart button per store and the order total"> | <img src="docs/images/reading-corner-kit-parts.png" alt="Parts tab: a card per part with a tick box"> | <img src="docs/images/reading-corner-kit-dark.png" alt="The kit page in dark mode"> | <img src="docs/images/reading-corner-kit-phone.png" alt="The kit page on a phone" width="160"> |
+
+- **Build:** step through the model in 3D. Earlier bricks fade, new ones drop in with an arrow on them, and you can zoom in on just the new parts. Arrow keys work too.
+- **Buy the parts:** one button per store puts that store's parts in your Brick Owl cart. The page remembers which stores you've done.
+- **Parts list:** tick each part as you sort it. Your step and your ticks are saved in the browser.
+- **The finished step** turns the model and lets you save a picture to share:
+
+<img src="docs/images/reading-corner-kit-picture.png" alt="The saved picture: the finished reading corner with a footer that says Built with love using Kitsmith" width="420">
+
+`out/showcase/kit.html` is the same page without carts, to share or put on a website.
 
 ## From idea to manual: an example
 
@@ -68,7 +107,7 @@ Your agent asks a few questions (size, the one thing that must be recognisable, 
 </td>
 <td><img src="docs/images/reading-corner-right34.png" alt="Render of the reading corner from the right"><br><sub>Checked model, 8 x 8 studs, 8 steps, 3 bags</sub></td>
 <td><img src="docs/images/reading-corner-page-sorting-top.png" alt="Sorting sheet by store"><br><sub>49 pieces from 2 stores, every one in a cart file</sub></td>
-<td><img src="docs/images/reading-corner-page-step-8.png" alt="Step 8 of the manual"><br><sub>14 pages: cover, sorting, bag labels, minifig, steps</sub></td>
+<td><img src="docs/images/reading-corner-page-steps-last.png" alt="The last steps of the manual"><br><sub>Cover, sorting sheets, bag labels and pages, minifig, steps</sub></td>
 </tr>
 </table>
 
@@ -76,9 +115,9 @@ Your agent asks a few questions (size, the one thing that must be recognisable, 
 <summary><b>More pages from the manual</b></summary>
 <br>
 
-| Cover | Minifigure | Bag labels | Final page |
-|---|---|---|---|
-| <img src="docs/images/reading-corner-page-cover.png" alt="Cover"> | <img src="docs/images/reading-corner-page-minifig.png" alt="Minifigure page"> | <img src="docs/images/reading-corner-page-labels.png" alt="Bag labels"> | <img src="docs/images/reading-corner-page-final.png" alt="Final page"> |
+| Cover | Two small steps | Open a new bag | Minifigure | Final page |
+|---|---|---|---|---|
+| <img src="docs/images/reading-corner-page-cover.png" alt="Cover"> | <img src="docs/images/reading-corner-page-steps-first.png" alt="Steps 1 and 2 on one page"> | <img src="docs/images/reading-corner-page-bag.png" alt="Open bag 1"> | <img src="docs/images/reading-corner-page-minifig.png" alt="Minifigure page"> | <img src="docs/images/reading-corner-page-final.png" alt="Final page"> |
 
 </details>
 
@@ -140,7 +179,8 @@ sh scripts/check.sh                  # ruff, pyright, pytest
 - [BrickLayer](https://github.com/AvaLovelace1/brickwright) (MIT): parts, connections and the check engine
 - [Brick Owl](https://www.brickowl.com) API: stock and orders
 - [LDraw parts library](https://library.ldraw.org) (CC BY 4.0): part shapes
-- [three.js](https://threejs.org) (MIT): renders
+- [three.js](https://threejs.org) (MIT): renders and the kit page
+- [Plus Jakarta Sans](https://github.com/tokotype/PlusJakartaSans) and [Fredoka](https://github.com/hafontia/Fredoka-One) (SIL Open Font License): the kit page, the manual and the logo
 
 ---
 

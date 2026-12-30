@@ -17,7 +17,8 @@ def _pick_colour(img: Image.Image, at: tuple[float, float]) -> tuple[int, int, i
 
 def draw_pointer(png: Path, at: tuple[float, float], out: Path | None = None, length: int = 70) -> Path:
     """Arrow whose tip sits at `at`, coming in from the upper right."""
-    img = Image.open(png).convert("RGB")
+    img = Image.open(png)
+    img = img.convert("RGBA" if "A" in img.getbands() else "RGB")  # a see-through picture stays see-through
     colour = _pick_colour(img, at)
     d = ImageDraw.Draw(img)
     x, y = at
@@ -29,8 +30,10 @@ def draw_pointer(png: Path, at: tuple[float, float], out: Path | None = None, le
 
 
 def outline_boxes(png: Path, boxes: list[tuple[float, float, float, float]], out: Path | None = None) -> Path:
-    """Dashed outline around hidden parts (pixel boxes x0, y0, x1, y1)."""
-    img = Image.open(png).convert("RGB")
+    """Dashed outline around hidden parts (pixel boxes x0, y0, x1, y1): white dashes on a dark edge, so they read on
+    bricks and on a light page alike."""
+    img = Image.open(png)
+    img = img.convert("RGBA" if "A" in img.getbands() else "RGB")
     d = ImageDraw.Draw(img)
     for x0, y0, x1, y1 in boxes:
         for a, b in (((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x1, y1), (x0, y1)), ((x0, y1), (x0, y0))):
@@ -38,6 +41,7 @@ def outline_boxes(png: Path, boxes: list[tuple[float, float, float, float]], out
             for k in range(0, n, 2):
                 p = (a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n)
                 q = (a[0] + (b[0] - a[0]) * (k + 1) / n, a[1] + (b[1] - a[1]) * (k + 1) / n)
+                d.line([p, q], fill=(20, 33, 58), width=5)
                 d.line([p, q], fill=(255, 255, 255), width=3)
     out = Path(out or png)
     img.save(out)
@@ -46,10 +50,16 @@ def outline_boxes(png: Path, boxes: list[tuple[float, float, float, float]], out
 
 def content_box(png: Path, margin: int = 0) -> tuple[int, int, int, int]:
     """Pixel box (x0, y0, x1, y1) around everything that isn't background (the most common colour), grown by
-    `margin` and kept inside the image."""
-    img = Image.open(png).convert("RGB")
-    bg = max(img.getcolors(img.width * img.height) or [(0, (0, 0, 0))])[1]
-    box = ImageChops.difference(img, Image.new("RGB", img.size, bg)).getbbox()
+    `margin` and kept inside the image. A see-through picture is measured by its alpha."""
+    src = Image.open(png)
+    lo = src.getchannel("A").getextrema()[0] if "A" in src.getbands() else 255
+    if isinstance(lo, int) and lo < 255:
+        box = src.getchannel("A").point([0] * 9 + [255] * 247).getbbox()  # alpha above 8 counts as drawn
+        img = src
+    else:
+        img = src.convert("RGB")
+        bg = max(img.getcolors(img.width * img.height) or [(0, (0, 0, 0))])[1]
+        box = ImageChops.difference(img, Image.new("RGB", img.size, bg)).getbbox()
     if box is None:
         return (0, 0, img.width, img.height)
     x0, y0, x1, y1 = box

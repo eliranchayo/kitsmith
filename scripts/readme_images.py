@@ -2,7 +2,7 @@
 
     uv run python scripts/readme_images.py examples/reading-corner reading-corner
 
-Writes docs/images/<name>-*.png (render, cover, sorting sheet, a step page, the minifig page).
+Writes docs/images/<name>-*.png (render, cover, sorting sheet, bag page, step pages, minifig, final page).
 """
 
 import shutil
@@ -37,16 +37,17 @@ def main(scene_dir: str, name: str) -> None:
         pg.evaluate("document.body.className = 'print'")
         pages = pg.locator(".page")
         picks = {"cover": ".page.cover", "sorting": ".page.sorting.store", "bags": ".page.sorting.bags",
-                 "labels": ".page.bag-labels", "minifig": ".page.figure", "final": ".page.final"}
+                 "labels": ".page.bag-labels", "minifig": ".page.figure", "bag": ".page.bag-open",
+                 "final": ".page.final"}
         for label, sel in picks.items():
             loc = pg.locator(sel).first
             if loc.count():
                 dst = OUT / f"{name}-page-{label}.png"
                 loc.screenshot(path=str(dst))
                 shrink(dst, 560)
-        steps = pg.locator(".page.step")
-        for k in (1, steps.count() - 1):
-            dst = OUT / f"{name}-page-step-{k + 1}.png"
+        steps = pg.locator(".page.steps")  # one or two steps to a page
+        for label, k in (("first", 0), ("last", steps.count() - 1)):
+            dst = OUT / f"{name}-page-steps-{label}.png"
             steps.nth(k).screenshot(path=str(dst))
             shrink(dst, 560)
         print(f"{pages.count()} pages; wrote", sorted(x.name for x in OUT.glob(f"{name}-*")))

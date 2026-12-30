@@ -19,7 +19,7 @@ from collections import Counter
 from importlib import resources
 from pathlib import Path
 
-from ..brand import logo_svg
+from ..brand import font_face, logo_svg
 from ..carts import CartFiles, button_form
 from ..errors import KitsmithError
 from ..manual import ManualResult
@@ -44,9 +44,9 @@ LINKEDIN_ICON = ('<svg viewBox="0 0 16 16" aria-hidden="true"><rect width="16" h
                  '<rect x="3.3" y="6.3" width="2.2" height="6.6" fill="#fff"/><circle cx="4.4" cy="4.2" r="1.3" '
                  'fill="#fff"/><path fill="#fff" d="M7.3 6.3h2.1v.9c.3-.6 1.1-1.1 2.2-1.1 2 0 2.4 1.3 2.4 3v3.8h-2.2'
                  'V9.6c0-.8-.1-1.7-1.1-1.7s-1.2.8-1.2 1.7v3.3H7.3z"/></svg>')
-FOOTER = (f'<div class="made"><span>Built with {HEART}</span>'
+FOOTER = (f'<span>Built with {HEART}</span>'
           f'<a href="{REPO}" target="_blank" rel="noopener">{GITHUB_ICON}GitHub</a>'
-          f'<a href="{LINKEDIN}" target="_blank" rel="noopener">{LINKEDIN_ICON}LinkedIn</a></div>')
+          f'<a href="{LINKEDIN}" target="_blank" rel="noopener">{LINKEDIN_ICON}LinkedIn</a>')
 VENDOR = ("three.module.js", "LDrawLoader.js", "LDrawConditionalLineMaterial.js", "RoomEnvironment.js")
 
 
@@ -85,10 +85,11 @@ def _clear(png: bytes, width: int | None = None) -> str:
         img = img.resize((width, round(img.height * width / img.width)), Image.Resampling.LANCZOS)
     w, h = img.size
     border = [img.getpixel((x, y)) for x in range(0, w, max(1, w // 40)) for y in (0, h - 1)]
+    see_through = all(px[3] < 255 for px in border)  # type: ignore[index]  # rendered without a backdrop
     bg = Counter(px[:3] for px in border).most_common(1)[0][0]  # type: ignore[index]
     px = img.load()
     assert px is not None
-    for y in range(h):
+    for y in range(0 if see_through else h):  # nothing to key out when the backdrop is already clear
         for x in range(w):
             r, g, b, a = px[x, y]  # type: ignore[misc]
             d = abs(r - bg[0]) + abs(g - bg[1]) + abs(b - bg[2])
@@ -97,12 +98,6 @@ def _clear(png: bytes, width: int | None = None) -> str:
     buf = io.BytesIO()
     img.save(buf, "PNG", optimize=True)
     return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
-
-
-def _font_face() -> str:
-    ttf = resources.files("kitsmith.brand").joinpath("Fredoka-Bold-subset.ttf").read_bytes()
-    return ("@font-face{font-family:'Kitsmith Display';font-weight:700;font-display:swap;"
-            f"src:url(data:font/ttf;base64,{base64.b64encode(ttf).decode()}) format('truetype')}}")
 
 
 def _buy(carts: CartFiles, plan: StorePlan | None) -> str:
@@ -175,7 +170,7 @@ def write_kit_page(path: Path, *, name: str, manual: ManualResult, lib: Path, ca
     }
     values = {
         "title": html.escape(name),
-        "font": _font_face(),
+        "font": font_face(),
         "importmap": _import_map(),
         "logo": logo_svg(),
         "cta": (f'<a class="cta" href="{REPO}" target="_blank" rel="noopener">Make your own kit</a>'

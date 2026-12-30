@@ -34,14 +34,24 @@ class RenderResult:
     covered: list[int] = field(default_factory=list)  # new parts with no visible pixel in this step's view
 
 
+def _is_clear(png: Path) -> bool:
+    """True when the picture was drawn without a backdrop (its corner is see-through)."""
+    from PIL import Image
+
+    with Image.open(png) as im:
+        return "A" in im.getbands() and im.getpixel((0, 0))[3] == 0  # type: ignore[index]
+
+
 class Renderer:
     """with Renderer(lib) as r: r.load(ldr); r.render_views(...). One browser for many renders."""
 
-    def __init__(self, ldraw_lib: Path | None, size: tuple[int, int] = (1100, 880)):
+    def __init__(self, ldraw_lib: Path | None, size: tuple[int, int] = (1100, 880), transparent: bool = False):
+        """`transparent`: pictures without the grey backdrop (alpha PNGs), for the manual and the kit page."""
         if ldraw_lib is None:
             raise KitsmithError("The LDraw parts library is missing. Run: kitsmith setup")
         self.lib = Path(ldraw_lib)
         self.size = size
+        self.transparent = transparent
         self._packed = ""
         self._steps: list[int] = []
         self._pw = self._browser = self._page = None
@@ -62,6 +72,8 @@ class Renderer:
         self._page.goto(f"{ORIGIN}/viewer.html")
         self._page.wait_for_function("window.kitsmithReady === true", timeout=60_000)
         self._page.evaluate(f"kitsmith.setSize({self.size[0]}, {self.size[1]})")
+        if self.transparent:
+            self._page.evaluate("kitsmith.setClear(true)")
         return self
 
     def __exit__(self, *exc) -> None:
@@ -133,7 +145,7 @@ class Renderer:
     def render_part(self, ldraw_id: str, ldraw_color: int, out: Path, size: int = 160) -> Path:
         """A small picture of one part, for parts panels and sorting sheets. Cached by file name."""
         out = Path(out)
-        if out.exists():
+        if out.exists() and (not self.transparent or _is_clear(out)):
             return out
         tmp = out.with_suffix(".ldr")
         tmp.parent.mkdir(parents=True, exist_ok=True)

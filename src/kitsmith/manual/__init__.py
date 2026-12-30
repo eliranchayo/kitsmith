@@ -17,7 +17,7 @@ from typing import Any
 import bricklayer as bl
 
 from ..bom import BomLine, bom, color_code, part_name
-from ..brand import logo_svg
+from ..brand import font_face, logo_svg
 from ..render import DEFAULT_VIEWS, Renderer, content_box, crop, draw_pointer, outline_boxes, pointer_targets
 from ..scene import KitConfig
 from ..stores import StorePlan
@@ -124,7 +124,23 @@ class _Pics:
         return self.cache[key]
 
 
+FOOT_MM = 8  # bottom margin of every PDF page, for its number (style.css takes it off the page height)
+PAGE_NUMBERS: dict[str, Any] = {
+    "display_header_footer": True, "header_template": "<div></div>",
+    "footer_template": ('<div style="width:100%;font:600 8px sans-serif;color:#8a94a6;text-align:right;'
+                        'padding:0 12mm"><span class="pageNumber"></span> / <span class="totalPages"></span></div>')}
 PAD = 24  # px of background kept around what a step picture shows
+PAIR_KINDS = 4  # steps with at most this many kinds of part share a page, two by two
+
+BAG_SVG = ('<svg viewBox="0 0 200 240" aria-hidden="true"><rect x="22" y="8" width="156" height="24" rx="7" '
+           'fill="#dbe2ec" stroke="#14213a" stroke-width="5"/><path d="M28 32 H172 L184 220 Q185 232 173 232 H27 '
+           'Q15 232 16 220 Z" fill="#eef4ff" stroke="#14213a" stroke-width="6" stroke-linejoin="round"/>'
+           '<path d="M44 52 L56 200" stroke="#ffffff" stroke-width="9" stroke-linecap="round"/></svg>')
+STUD_COLOURS = ("#e3000b", "#f5c518", "#1e5aa8", "#2c9150", "#ffffff", "#f57d20")
+STUDS = ('<svg viewBox="0 0 330 50" aria-hidden="true">' + "".join(
+    f'<circle cx="{30 + k * 54}" cy="27" r="20" fill="{c}" stroke="#14213a" stroke-width="3"/>'
+    f'<circle cx="{30 + k * 54}" cy="23" r="13" fill="{c}" stroke="#14213a" stroke-width="2" opacity=".85"/>'
+    for k, c in enumerate(STUD_COLOURS)) + "</svg>")
 
 
 def _size(name: str) -> str:
@@ -136,7 +152,8 @@ def _size(name: str) -> str:
 def _row(pic: str, qty: int, ldraw_id: str, colour: int, name: str) -> str:
     return (f'<tr><td>{pic}</td><td class="qty">{qty}x</td><td><span class="swatch" '
             f'style="background:{_rgb(colour)}"></span>{html.escape(colour_name(colour))}</td>'
-            f"<td>{html.escape(name)}</td><td>{html.escape(ldraw_id)}</td><td class='check'>&#9744;</td></tr>")
+            f"<td>{html.escape(name)}</td><td class='id'>{html.escape(ldraw_id)}</td>"
+            "<td class='check'><span class='tick'></span></td></tr>")
 
 
 HEAD = "<table><tr><th></th><th>Qty</th><th>Colour</th><th>Part</th><th>ID</th><th></th></tr>"
@@ -159,7 +176,7 @@ def build_manual(model: bl.LegoBuild, kit: KitConfig, lines: list[BomLine], plan
     shown = {x.ldraw_id: x.contains[0] for x in lines if x.contains}  # picture of an assembled piece
     names = {(x.ldraw_id, x.ldraw_color): x.name for x in lines}
 
-    with Renderer(ldraw_lib) as r:
+    with Renderer(ldraw_lib, transparent=True) as r:  # pictures sit on the page's own light table
         pics = _Pics(r, img_dir / "parts")
         # minifigure pictures (each figure alone), before the main model is loaded
         figs: dict[int, Path] = {}
@@ -200,35 +217,40 @@ def build_manual(model: bl.LegoBuild, kit: KitConfig, lines: list[BomLine], plan
 
     note = (f'<div class="banner">{html.escape(banner)}</div>' if banner
             else f'<div class="banner warn">{PLAN_BANNER}</div>')
-    pages.append(f'<div class="page cover"><h1>{title}</h1><img src="{_img(hero.png)}">'
-                 f'<p>{sum(x.qty for x in lines)} pieces, {len(model.steps)} steps, {n_bags} bag(s)</p>{note}'
-                 f'<div class="small">{logo_svg()}</div></div>')
+    chips = "".join(f"<li>{v} {k}</li>" for v, k in ((sum(x.qty for x in lines), "pieces"),
+                                                        (len(model.steps), "steps"),
+                                                        (n_bags, "bag" if n_bags == 1 else "bags")))
+    pages.append(f'<div class="page cover"><div class="band">{logo_svg()}<div><h1>{title}</h1>'
+                 f'<ul class="chips">{chips}</ul></div></div><div class="table hero"><img src="{_img(hero.png)}"></div>'
+                 "</div>")
 
-    rows = []
+    rows = [f'<h2>Sorting sheet by store</h2><p class="lead">Tick each part as you unpack it.</p>{note}']
     for s in plan.stores:
-        rows.append(f"<h2>{html.escape(plan.store_name(s))}</h2>{HEAD}")
-        for lot in sorted(plan.store_lots(s), key=lambda lot: (lot.line.name, lot.line.ldraw_color)):
+        lots = sorted(plan.store_lots(s), key=lambda lot: (lot.line.name, lot.line.ldraw_color))
+        rows.append(f'<div class="store-head"><h3>{html.escape(plan.store_name(s))}</h3>'
+                    f"<span>{sum(lot.qty for lot in lots)} parts</span></div>{HEAD}")
+        for lot in lots:
             x = lot.line
             rows.append(_row(pics(x.contains[0] if x.contains else x.ldraw_id, x.ldraw_color), lot.qty, x.ldraw_id,
                              x.ldraw_color, x.name))
         rows.append("</table>")
     if plan.buy_elsewhere:
-        rows.append(f"<h2>Bought elsewhere</h2>{HEAD}")
+        rows.append(f'<div class="store-head"><h3>Bought elsewhere</h3></div>{HEAD}')
         rows += [_row(pics(x.ldraw_id, x.ldraw_color), q, x.ldraw_id, x.ldraw_color, x.name)
                  for x, q in plan.buy_elsewhere]
         rows.append("</table>")
-    pages.append('<div class="page sorting store"><h2>Sorting sheet by store: tick each part as you unpack it</h2>'
-                 + "".join(rows) + "</div>")
+    pages.append('<div class="page sorting store">' + "".join(rows) + "</div>")
 
     rows = []
     for b, c in sorted(bag_parts(model, bags).items()):
-        rows.append(f"<h2>Bag {b}</h2>{HEAD}" if n_bags > 1 else HEAD)
+        rows.append(f'<div class="store-head"><h3>Bag {b}</h3><span>{sum(c.values())} parts</span></div>{HEAD}'
+                    if n_bags > 1 else HEAD)
         rows += [_row(pics(shown.get(pid, pid), col), q, pid, col, names.get((pid, col)) or part_name(pid))
                  for (pid, col), q in sorted(c.items())]
         rows.append("</table>")
     head = ("Sorting sheet by bag: count each part into its bag." if n_bags > 1 else "Count sheet: count each part.")
-    pages.append(f'<div class="page sorting bags"><h2>{head} '
-                 "Anything short? Tell Kitsmith it is missing.</h2>" + "".join(rows) + "</div>")
+    pages.append(f'<div class="page sorting bags"><h2>{head}</h2><p class="lead">'
+                 "Anything short? Tell Kitsmith it is missing.</p>" + "".join(rows) + "</div>")
 
     if n_bags > 1:  # a one-bag kit needs no labels (the user is asked whether to split into bags)
         labels = "".join(f'<div class="label"><div class="big">{b}</div><div>{title}: bag {b} of {n_bags}</div></div>'
@@ -239,30 +261,66 @@ def build_manual(model: bl.LegoBuild, kit: KitConfig, lines: list[BomLine], plan
     fig_step = {i: next(k for k, s in enumerate(model.steps) if any(q is p for q in s))
                 for i, p in enumerate(model.placements) if i in figs}
     parts_by_step = step_parts(model)
+    n_steps = len(steps)
+    bag_at = [bag_of(i, bags) for i in range(n_steps)]
+
     def bag_tag(i: int) -> str:
-        return f'<div class="bag">Bag {bag_of(i, bags)}</div>' if n_bags > 1 else ""
+        return f'<div class="bag">Bag {bag_at[i]}</div>' if n_bags > 1 else ""
 
-    for i, res in enumerate(steps):
-        for fi, s in fig_step.items():
-            if s == i:
-                fig = model.placements[fi].content
-                flines = bom(fig)[0] if isinstance(fig, bl.LegoBuild) else []  # as sold: assembled legs etc.
-                plist = "".join(f"<div class='p'>{pics(x.contains[0] if x.contains else x.ldraw_id, x.ldraw_color)}"
-                                f"{x.qty}x {html.escape(x.name)}</div>" for x in flines)
-                pages.append(f'<div class="page figure"><h2>Build the minifigure</h2><div class="parts">{plist}</div>'
-                             f'<img src="{_img(figs[fi])}"></div>')
-        size = (lambda pid, col: _size(names.get((pid, col)) or pid)) if kit.size_labels else (lambda pid, col: "")
-        plist = "".join(f"<div class='p'>{pics(shown.get(pid, pid), col)}{q}x{size(pid, col)}</div>"
+    def figure_page(fi: int) -> str:
+        fig = model.placements[fi].content
+        flines = bom(fig)[0] if isinstance(fig, bl.LegoBuild) else []  # as sold: assembled legs etc.
+        plist = "".join(f"<div class='p'>{pics(x.contains[0] if x.contains else x.ldraw_id, x.ldraw_color)}"
+                        f"<span>{x.qty}x {html.escape(x.name)}</span></div>" for x in flines)
+        return (f'<div class="page figure"><h2>Build the minifigure</h2><div class="parts">{plist}</div>'
+                f'<div class="table"><img src="{_img(figs[fi])}"></div></div>')
+
+    def bag_page(b: int) -> str:
+        mine = [k + 1 for k in range(n_steps) if bag_at[k] == b]
+        span = f"Step {mine[0]}" if len(mine) == 1 else f"Steps {mine[0]} to {mine[-1]}"
+        return (f'<div class="page bag-open"><div class="bag-art">{BAG_SVG}<span class="big">{b}</span></div>'
+                f"<h1>Open bag {b}</h1><p>{span}</p></div>")
+
+    size = (lambda pid, col: _size(names.get((pid, col)) or pid)) if kit.size_labels else (lambda pid, col: "")
+
+    def section(i: int) -> str:
+        res = steps[i]
+        plist = "".join(f"<div class='p'>{pics(shown.get(pid, pid), col)}<b>{q}x</b>{size(pid, col)}</div>"
                         for (pid, col), q in sorted(parts_by_step[i].items()))
-        hint = "<div class='bag'>Dashed outline: the part goes behind what you see.</div>" if res.covered else ""
-        pages.append(f'<div class="page step"><div><div class="num">{i + 1}</div>'
-                     f'{bag_tag(i)}<div class="parts">{plist}</div>{hint}</div>'
-                     f'<div class="shot"><img src="{_img(res.png)}"></div></div>')
+        hint = "<div class='hint'>Dashed outline: the part goes behind what you see.</div>" if res.covered else ""
+        return (f'<section class="step"><div class="head"><div class="num">{i + 1}</div>{bag_tag(i)}'
+                f'<div class="parts">{plist}</div>{hint}</div>'
+                f'<div class="table shot"><img src="{_img(res.png)}"></div></section>')
 
-    pages.append(f'<div class="page final"><h1>Done!</h1><img src="{_img(hero.png)}">'
-                 f'<div class="small">{logo_svg()}</div></div>')
+    def step_page(group: list[int]) -> str:
+        nums = [i + 1 for i in group]
+        label = (f"Step {nums[0]} of {n_steps}" if len(nums) == 1
+                 else f"Steps {nums[0]} and {nums[1]} of {n_steps}")
+        return (f'<div class="page steps n{len(group)}"><div class="row">{"".join(section(i) for i in group)}</div>'
+                f'<div class="foot"><div class="prog"><span style="width:{100 * nums[-1] / n_steps:.1f}%"></span>'
+                f"</div><span>{label}</span></div></div>")
 
-    css = resources.files("kitsmith.manual").joinpath("style.css").read_text(encoding="utf-8")
+    group: list[int] = []
+    for i in range(n_steps):
+        opens = n_bags > 1 and (i == 0 or bag_at[i] != bag_at[i - 1])
+        figs_here = [fi for fi, s in fig_step.items() if s == i]
+        small = len(parts_by_step[i]) <= PAIR_KINDS
+        if group and (opens or figs_here or len(group) == 2 or not small
+                      or len(parts_by_step[group[0]]) > PAIR_KINDS):
+            pages.append(step_page(group))
+            group = []
+        if opens:
+            pages.append(bag_page(bag_at[i]))
+        pages += [figure_page(fi) for fi in figs_here]
+        group.append(i)
+    if group:
+        pages.append(step_page(group))
+
+    pages.append(f'<div class="page final"><h1>Done!</h1><div class="table"><img src="{_img(hero.png)}"></div>'
+                 f'<div class="studs">{STUDS}</div><div class="sign">{logo_svg()}<span>Built with Kitsmith</span></div>'
+                 "</div>")
+
+    css = font_face() + resources.files("kitsmith.manual").joinpath("style.css").read_text(encoding="utf-8")
     doc = ("<!doctype html><html><head><meta charset='utf-8'><title>" + title + "</title><style>" + css
            + "</style></head><body class='{mode}'><!-- " + LDRAW_CREDIT + " -->" + "".join(pages) + "</body></html>")
     out.mkdir(parents=True, exist_ok=True)
@@ -272,14 +330,15 @@ def build_manual(model: bl.LegoBuild, kit: KitConfig, lines: list[BomLine], plan
     from playwright.sync_api import sync_playwright
 
     print_pdf, reading_pdf = out / "manual-print-A4.pdf", out / "manual-reading.pdf"
-    zero: Any = {"top": "0", "bottom": "0", "left": "0", "right": "0"}
+    margins: Any = {"top": "0", "bottom": f"{FOOT_MM}mm", "left": "0", "right": "0"}  # page numbers sit below
     with sync_playwright() as pw:
         b = pw.chromium.launch(headless=True)
         pg = b.new_page()
         pg.set_content(doc.replace("{mode}", "print"), wait_until="load")
-        pg.pdf(path=str(print_pdf), format="A4", print_background=True, margin=zero)
+        pg.pdf(path=str(print_pdf), format="A4", print_background=True, margin=margins, **PAGE_NUMBERS)
         pg.set_content(doc.replace("{mode}", "reading"), wait_until="load")
-        pg.pdf(path=str(reading_pdf), width="297mm", height="210mm", print_background=True, margin=zero)
+        pg.pdf(path=str(reading_pdf), width="297mm", height="210mm", print_background=True, margin=margins,
+               **PAGE_NUMBERS)
         b.close()
     data = [[StepPart(pics.uris.get((shown.get(pid, pid), col), ""), q, names.get((pid, col)) or part_name(pid),
                       colour_name(col)) for (pid, col), q in sorted(c.items())] for c in parts_by_step]

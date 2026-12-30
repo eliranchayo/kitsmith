@@ -13,7 +13,8 @@
    "condition": "new",
    "currency": "ILS",
    "minimum_order": 0.0,
-   "lot_id": ""
+   "lot_id": "9094215",
+   "store_url": "https://example-store-b.example"
   },
   {
    "boid": "656416-92",
@@ -27,7 +28,8 @@
    "condition": "new",
    "currency": "ILS",
    "minimum_order": 0.0,
-   "lot_id": ""
+   "lot_id": "9421309",
+   "store_url": "https://example-store-a.example"
   },
   {
    "boid": "656416-43",
@@ -41,7 +43,8 @@
    "condition": "new",
    "currency": "ILS",
    "minimum_order": 0.0,
-   "lot_id": ""
+   "lot_id": "9034982",
+   "store_url": "https://example-store-a.example"
   },
   {
    "boid": "656416-20",
@@ -55,7 +58,8 @@
    "condition": "new",
    "currency": "ILS",
    "minimum_order": 0.0,
-   "lot_id": ""
+   "lot_id": "9847962",
+   "store_url": "https://example-store-a.example"
   },
   {
    "boid": "656416-56",
@@ -69,7 +73,8 @@
    "condition": "new",
    "currency": "ILS",
    "minimum_order": 0.0,
-   "lot_id": ""
+   "lot_id": "9538537",
+   "store_url": "https://example-store-b.example"
   },
   {
    "boid": "656416-47",
@@ -83,7 +88,8 @@
    "condition": "new",
    "currency": "ILS",
    "minimum_order": 0.0,
-   "lot_id": ""
+   "lot_id": "9245887",
+   "store_url": "https://example-store-a.example"
   },
   {
    "boid": "656416-18",
@@ -97,7 +103,8 @@
    "condition": "new",
    "currency": "ILS",
    "minimum_order": 0.0,
-   "lot_id": ""
+   "lot_id": "9731947",
+   "store_url": "https://example-store-a.example"
   },
   {
    "boid": "763649-38",
@@ -111,7 +118,8 @@
    "condition": "new",
    "currency": "ILS",
    "minimum_order": 0.0,
-   "lot_id": ""
+   "lot_id": "9115715",
+   "store_url": "https://example-store-a.example"
   },
   {
    "boid": "763649-92",
@@ -125,7 +133,8 @@
    "condition": "new",
    "currency": "ILS",
    "minimum_order": 0.0,
-   "lot_id": ""
+   "lot_id": "9851606",
+   "store_url": "https://example-store-b.example"
   },
   {
    "boid": "763649-109",
@@ -139,7 +148,8 @@
    "condition": "new",
    "currency": "ILS",
    "minimum_order": 0.0,
-   "lot_id": ""
+   "lot_id": "9220295",
+   "store_url": "https://example-store-a.example"
   },
   {
    "boid": "442413-18",
@@ -153,7 +163,8 @@
    "condition": "new",
    "currency": "ILS",
    "minimum_order": 0.0,
-   "lot_id": ""
+   "lot_id": "9505298",
+   "store_url": "https://example-store-a.example"
   },
   {
    "boid": "367537-18",
@@ -167,7 +178,8 @@
    "condition": "new",
    "currency": "ILS",
    "minimum_order": 0.0,
-   "lot_id": ""
+   "lot_id": "9975379",
+   "store_url": "https://example-store-a.example"
   },
   {
    "boid": "752369-48",
@@ -181,7 +193,8 @@
    "condition": "new",
    "currency": "ILS",
    "minimum_order": 0.0,
-   "lot_id": ""
+   "lot_id": "9887745",
+   "store_url": "https://example-store-b.example"
   },
   {
    "boid": "752369-18",
@@ -195,7 +208,8 @@
    "condition": "new",
    "currency": "ILS",
    "minimum_order": 0.0,
-   "lot_id": ""
+   "lot_id": "9729605",
+   "store_url": "https://example-store-a.example"
   },
   {
    "boid": "340943-18",
@@ -209,7 +223,8 @@
    "condition": "new",
    "currency": "ILS",
    "minimum_order": 0.0,
-   "lot_id": ""
+   "lot_id": "9233564",
+   "store_url": "https://example-store-a.example"
   },
   {
    "boid": "273019-18",
@@ -223,7 +238,8 @@
    "condition": "new",
    "currency": "ILS",
    "minimum_order": 0.0,
-   "lot_id": ""
+   "lot_id": "9176701",
+   "store_url": "https://example-store-a.example"
   },
   {
    "boid": "997602-54",
@@ -237,7 +253,8 @@
    "condition": "new",
    "currency": "ILS",
    "minimum_order": 0.0,
-   "lot_id": ""
+   "lot_id": "9681411",
+   "store_url": "https://example-store-b.example"
   },
   {
    "boid": "771344-48",
@@ -251,7 +268,8 @@
    "condition": "new",
    "currency": "ILS",
    "minimum_order": 0.0,
-   "lot_id": ""
+   "lot_id": "9873053",
+   "store_url": "https://example-store-a.example"
   },
   {
    "boid": "321072-92",
@@ -265,7 +283,8 @@
    "condition": "new",
    "currency": "ILS",
    "minimum_order": 0.0,
-   "lot_id": ""
+   "lot_id": "9836420",
+   "store_url": "https://example-store-a.example"
   },
   {
    "boid": "60220-93",
@@ -279,7 +298,8 @@
    "condition": "new",
    "currency": "ILS",
    "minimum_order": 0.0,
-   "lot_id": ""
+   "lot_id": "9458602",
+   "store_url": "https://example-store-a.example"
   },
   {
    "boid": "863328-85",
@@ -293,7 +313,8 @@
    "condition": "new",
    "currency": "ILS",
    "minimum_order": 0.0,
-   "lot_id": ""
+   "lot_id": "9449939",
+   "store_url": "https://example-store-b.example"
   },
   {
    "boid": "100040-81",
@@ -307,7 +328,8 @@
    "condition": "new",
    "currency": "ILS",
    "minimum_order": 0.0,
-   "lot_id": ""
+   "lot_id": "9364459",
+   "store_url": "https://example-store-a.example"
   },
   {
    "boid": "785889-61",
@@ -321,7 +343,8 @@
    "condition": "new",
    "currency": "ILS",
    "minimum_order": 0.0,
-   "lot_id": ""
+   "lot_id": "9733211",
+   "store_url": "https://example-store-a.example"
   },
   {
    "boid": "44980-48",
@@ -335,7 +358,8 @@
    "condition": "new",
    "currency": "ILS",
    "minimum_order": 0.0,
-   "lot_id": ""
+   "lot_id": "9642403",
+   "store_url": "https://example-store-a.example"
   },
   {
    "boid": "212990-92",
@@ -349,7 +373,8 @@
    "condition": "new",
    "currency": "ILS",
    "minimum_order": 0.0,
-   "lot_id": ""
+   "lot_id": "9208282",
+   "store_url": "https://example-store-b.example"
   },
   {
    "boid": "511179-74",
@@ -363,7 +388,8 @@
    "condition": "new",
    "currency": "ILS",
    "minimum_order": 0.0,
-   "lot_id": ""
+   "lot_id": "9112114",
+   "store_url": "https://example-store-a.example"
   },
   {
    "boid": "927566-56",
@@ -377,7 +403,8 @@
    "condition": "new",
    "currency": "ILS",
    "minimum_order": 0.0,
-   "lot_id": ""
+   "lot_id": "9102753",
+   "store_url": "https://example-store-a.example"
   }
  ]
 }
