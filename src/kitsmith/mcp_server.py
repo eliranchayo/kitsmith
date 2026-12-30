@@ -174,7 +174,9 @@ async def report_missing(scene_dir: str, parts: list[str], offline_fixtures: str
 
 
 def serve() -> None:
+    from .agent import refresh_instructions
     from .net import use_system_certificates
 
     use_system_certificates()
+    refresh_instructions(Path.cwd())  # the agent starts the server in its workspace: bring AGENTS.md up to date
     server.run("stdio")

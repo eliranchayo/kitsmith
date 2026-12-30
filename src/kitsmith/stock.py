@@ -17,6 +17,9 @@ class StockReport:
     unmapped: list[BomLine] = field(default_factory=list)  # no Brick Owl id: goes to the buy-elsewhere file
     abroad: dict[BomLine, list[Offer]] = field(default_factory=dict)  # short at home, offers abroad (not used)
     allow_abroad: bool = False
+    condition: str = "new"  # the condition in use: "new" unless the user chose "used"
+    used_saving: dict[BomLine, float] = field(default_factory=dict)  # new chosen by default, used would be cheaper
+    other_condition: list[BomLine] = field(default_factory=list)  # not enough in the wanted condition: other used
 
     def usable(self, o: Offer) -> bool:
         """Whether this offer's store may be used: home country, or anywhere when abroad is allowed."""
@@ -31,11 +34,27 @@ def _allowed(o: Offer, excluded: set[str]) -> bool:
     return o.store_id.lower() not in ex and o.store_name.lower() not in ex
 
 
+def _fill_cost(offers: list[Offer], qty: int) -> float | None:
+    """Cheapest cost of `qty` parts from `offers`, or None when they don't have enough."""
+    cost, need = 0.0, qty
+    for o in sorted(offers, key=lambda o: o.price):
+        take = min(need, o.qty)
+        cost, need = cost + take * o.price, need - take
+        if not need:
+            return cost
+    return None
+
+
 def stock(lines: list[BomLine], client: BrickOwlClient, ship_to: str, excluded: set[str] | frozenset[str] = frozenset(),
-          abroad: bool = False) -> StockReport:
+          abroad: bool = False, condition: str | None = None) -> StockReport:
     """Home-country stores only unless `abroad`. Lines short at home keep their abroad offers in `report.abroad`,
-    so the user can be offered stores in other countries (third on the "can't be bought" ladder)."""
-    r = StockReport(ship_to=ship_to, allow_abroad=abroad)
+    so the user can be offered stores in other countries (third on the "can't be bought" ladder).
+
+    `condition`: "new" or "used" as the user chose; None = not asked yet, so new is used and `used_saving` says
+    where used would be cheaper (one question per build). A line without enough parts in the wanted condition
+    takes the other condition too and is listed in `other_condition` (flagged, nothing to ask)."""
+    want = condition or "new"
+    r = StockReport(ship_to=ship_to, allow_abroad=abroad, condition=want)
     by_design: dict[str, list[Offer]] = {}
     for line in lines:
         design = line.bo_design or client.design_for(line.ldraw_id)
@@ -48,8 +67,16 @@ def stock(lines: list[BomLine], client: BrickOwlClient, ship_to: str, excluded: 
         every = [o for o in by_design[design] if o.color_id == colour and o.qty > 0 and _allowed(o, set(excluded))]
         every.sort(key=lambda o: (o.price, o.store_name))
         offers = [o for o in every if r.usable(o)]
-        if sum(o.qty for o in offers) >= line.qty:
+        pref = [o for o in offers if (o.condition or want) == want]
+        alt = [o for o in offers if o not in pref]
+        if sum(o.qty for o in pref) >= line.qty:
+            r.available[line] = pref
+            new, used = _fill_cost(pref, line.qty), _fill_cost(alt, line.qty)
+            if condition is None and new is not None and used is not None and used < new:
+                r.used_saving[line] = new - used
+        elif sum(o.qty for o in offers) >= line.qty:
             r.available[line] = offers
+            r.other_condition.append(line)
         else:
             r.short.append(line)
             r.partial[line] = offers

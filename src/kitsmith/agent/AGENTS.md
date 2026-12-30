@@ -95,6 +95,11 @@ visible change is needed. For each question in `questions.md`, ask the user, in 
 4. **Buy it elsewhere.** Only with the user's yes: run again with `accept_buy_elsewhere`. The part goes into
    `buy-elsewhere.csv`, and you remind the user about it again before checkout.
 
+New or used parts: new is the default. If used parts would be cheaper, `questions.md` asks once for the whole
+build: tell the user how much more new costs, suggest new (used parts can be scratched or faded), and write their
+answer into `kit.toml` as `condition = "new"` or `condition = "used"`. Never decide it for them. Parts that only
+come in the other condition are used anyway and listed in `notices.md`; mention them.
+
 Store picking: the default is the fewest stores (`mode = "fewest"`), with the price shown. The user can ask for
 `cheapest` or `fastest` (home stores first), pin stores (`pinned_stores`) or leave stores out
 (`excluded_stores`) in `kit.toml`.
@@ -102,14 +107,17 @@ Store picking: the default is the fewest stores (`mode = "fewest"`), with the pr
 When it is done, tell the user plainly:
 
 - how many stores, the parts total, and the shipping estimate (from the log),
-- that every part is in a cart file in `out/carts/` (the log says "Cart check: OK"),
+- that every part is in a cart (the log says "Cart check: OK"), and to open `out/carts/carts.html` and press
+  one button per store,
+- any used parts (listed in `out/notices.md`), so they are not a surprise,
 - what is in `out/notices.md` (automatic swaps and risks), in a sentence or two,
 - where the manual is: `out/manual/manual-print-A4.pdf` (print) and `manual-reading.pdf` (screen).
 
-How to use the carts: each `wanted-<store>.xml` is a BrickLink-format wanted list for one store. On Brick Owl,
-import it into a wishlist (the wishlist page has an import option that takes BrickLink XML), then buy that
-wishlist from the store the file is named after. `docs/GUIDE.md` has the clicks. Any part in
-`buy-elsewhere.csv` must be bought somewhere else.
+How to use the carts: open `out/carts/carts.html` in the browser, log in to Brick Owl, and press each button:
+it opens that store's cart in a new tab with the parts already in it. Then check out at each store. If a store
+has no button (the page says so), or a button fails, use the fallback: its `wanted-<store>.xml` is a
+BrickLink-format wanted list to import into a Brick Owl wishlist and buy from that store (`docs/GUIDE.md` has
+the clicks). Any part in `buy-elsewhere.csv` must be bought somewhere else.
 
 ## 5. After checkout
 
@@ -121,6 +129,13 @@ wishlist from the store the file is named after. `docs/GUIDE.md` has the clicks.
 3. While sorting, the sorting sheets double as a count sheet. Whatever turns out short goes back in with
    `report_missing` as `ID:COLOUR:QTY`, with the ID and colour name as the sorting sheet prints them
    (`3005:Light Bluish Gray:2`).
+
+## Updating Kitsmith
+
+If the user asks to update Kitsmith, run `uv tool install --python 3.12 --reinstall
+git+https://github.com/eliranchayo/kitsmith`, then ask them to close this chat and open a new one in the same
+folder (the new version refreshes this file by itself), and rebuild their kit there. Never ask the user to run
+commands or edit files for an update.
 
 ## Don't
 

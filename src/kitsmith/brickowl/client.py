@@ -40,6 +40,7 @@ class Offer:
     currency: str
     minimum_order: float = 0.0
     lot_id: str = ""
+    store_url: str = ""  # https://<store>.brickowl.com, where the add-to-cart form goes
 
 
 def parse_offers(raw: object) -> list[Offer]:
@@ -55,7 +56,7 @@ def parse_offers(raw: object) -> list[Offer]:
                          price=float(lot.get("price") or 0), qty=int(float(lot.get("qty") or 0)),
                          condition=str(lot.get("con", "")), currency=str(lot.get("base_currency", "")),
                          minimum_order=float(lot.get("minimum_order") or 0),
-                         lot_id=str(lot.get("lot_id", ""))))
+                         lot_id=str(lot.get("lot_id", "")), store_url=str(lot.get("store_url", "") or "")))
     return out
 
 

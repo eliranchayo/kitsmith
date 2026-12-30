@@ -56,9 +56,28 @@ def _slug(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "my-kit"
 
 
+HEADER = "# Kitsmith: instructions for the agent"  # first line of every AGENTS.md Kitsmith writes
+
+
+def refresh_instructions(folder: Path) -> bool:
+    """Replace `folder/AGENTS.md` with this version's text when an older Kitsmith wrote it, so an update needs no
+    step from the user. A file the user wrote (any other first line) is never touched. True when it was rewritten."""
+    path = Path(folder) / "AGENTS.md"
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return False
+    if not text.startswith(HEADER) or text == instructions():
+        return False
+    path.write_text(instructions(), encoding="utf-8", newline="\n")
+    return True
+
+
 def new_workspace(folder: Path, name: str = "My kit", country: str = "IL") -> list[tuple[Path, bool]]:
-    """Write the agent files and a first scene. Existing files are left alone. Returns (path, written)."""
+    """Write the agent files and a first scene. Existing files are left alone, except an AGENTS.md from an older
+    Kitsmith, which is refreshed. Returns (path, written)."""
     folder.mkdir(parents=True, exist_ok=True)
+    refresh_instructions(folder)
     servers = {"mcpServers": {"kitsmith": mcp_command()}}
     scene = folder / _slug(name)
     todo = {

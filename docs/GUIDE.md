@@ -194,7 +194,15 @@ You can also add or leave out stores, or change country, at any point (section 7
 
 ### Using the carts on Brick Owl
 
-Each `wanted-<store>.xml` is a wanted list in BrickLink XML format, for one store.
+Open `out/carts/carts.html` in your browser and log in to Brick Owl. The page has one button per store; each
+opens that store's cart in a new tab with the parts already in it. Check out at each store.
+
+New or used: Kitsmith buys new parts unless you say otherwise. If used ones would be cheaper, it asks once per
+build and shows the difference; your answer goes into `kit.toml` as `condition = "new"` or `"used"`. Parts that
+only come in the other condition are bought that way and listed in `notices.md`.
+
+**Fallback, if a store has no button or a button fails:** each `wanted-<store>.xml` is a wanted list in
+BrickLink XML format, for one store.
 
 1. On Brick Owl, open your wishlists and use the import option; pick BrickLink XML and load the file.
 2. Open that store and add the wishlist's items to your cart. Check the quantities against the file.

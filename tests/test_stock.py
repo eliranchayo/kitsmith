@@ -1,3 +1,5 @@
+import pytest
+
 from helpers import offer
 from kitsmith.bom import BomLine, bom
 from kitsmith.brickowl.fake import FakeBrickOwl
@@ -63,3 +65,30 @@ def test_abroad_stores_only_when_allowed():
     anywhere = stock([RED_2X4], FakeBrickOwl(o), "IL", abroad=True)
     assert {x.store_name for x in anywhere.available[RED_2X4]} == {"Home", "Away"}
     assert anywhere.abroad == {}
+
+
+def test_new_is_used_when_nothing_is_decided():
+    o = [offer(RED_2X4, "A", 10, 1.0), offer(RED_2X4, "B", 10, 0.4, condition="used")]
+    report = stock([RED_2X4], FakeBrickOwl(o), "IL")
+    assert {x.condition for x in report.available[RED_2X4]} == {"new"}
+    assert report.used_saving[RED_2X4] == pytest.approx((1.0 - 0.4) * 3)  # the build asks: new or used?
+
+
+def test_used_when_the_user_chose_used():
+    o = [offer(RED_2X4, "A", 10, 1.0), offer(RED_2X4, "B", 10, 0.4, condition="used")]
+    report = stock([RED_2X4], FakeBrickOwl(o), "IL", condition="used")
+    assert {x.condition for x in report.available[RED_2X4]} == {"used"}
+
+
+def test_only_used_in_stock_is_used_and_flagged():
+    o = [offer(RED_2X4, "B", 10, 0.4, condition="used")]
+    report = stock([RED_2X4], FakeBrickOwl(o), "IL")  # new wanted, none in stock
+    assert {x.condition for x in report.available[RED_2X4]} == {"used"}
+    assert report.other_condition == [RED_2X4]
+    assert RED_2X4 not in report.used_saving  # nothing to ask: there is no new alternative
+
+
+def test_no_saving_when_new_is_cheaper():
+    o = [offer(RED_2X4, "A", 10, 0.3), offer(RED_2X4, "B", 10, 0.4, condition="used")]
+    report = stock([RED_2X4], FakeBrickOwl(o), "IL")
+    assert RED_2X4 not in report.used_saving

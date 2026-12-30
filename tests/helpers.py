@@ -5,12 +5,17 @@ from kitsmith.brickowl.fake import FakeBrickOwl
 _real = FakeBrickOwl([])
 
 
-def offer(line: BomLine, store: str, qty: int, price: float, country: str = "IL") -> Offer:
+_lots = iter(range(1000, 10**9))
+
+
+def offer(line: BomLine, store: str, qty: int, price: float, country: str = "IL", condition: str = "new") -> Offer:
     design = line.bo_design or _real.design_for(line.ldraw_id)
     colour = _real.colour_for(line.ldraw_color)
     assert design and colour, line
+    slug = store.lower().replace(" ", "")
     return Offer(boid=f"{design}-{colour}", design=design, color_id=colour, store_id=store.lower(), store_name=store,
-                 country=country, price=price, qty=qty, condition="new", currency="ILS")
+                 country=country, price=price, qty=qty, condition=condition, currency="ILS",
+                 lot_id=str(next(_lots)), store_url=f"https://{slug}.brickowl.com")
 
 
 def logo(minifig: bool = False):

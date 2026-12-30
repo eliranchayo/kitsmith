@@ -25,7 +25,7 @@ _FACTORY = {"Brick": bl.brick, "Plate": bl.plate, "Tile": bl.tile}
 
 @dataclass(frozen=True)
 class SwapQuestion:
-    line: BomLine
+    line: BomLine | None  # None: a question about the whole build (new or used parts)
     options: list[str]  # "Red (40 in stock)" ...
     question: str
 
@@ -204,3 +204,22 @@ def visible_swaps(report: StockReport, client: BrickOwlClient, limit: int = 3) -
                                f"{line.qty} x {line.name} in {colour_name(line.ldraw_color)} can't be bought {where}. "
                                f"Options: {'; '.join(steps)}."))
     return qs
+
+
+def condition_question(report: StockReport) -> SwapQuestion:
+    """New parts are the default; when used ones would be cheaper, ask once for the whole build."""
+    saving = sum(report.used_saving.values())
+    cur = next((o.currency for x in report.used_saving for o in report.offers(x) if o.currency), "")
+    n = len(report.used_saving)
+    return SwapQuestion(None, ["new", "used"],
+                        f"{n} lot(s) are cheaper used: new parts cost about {saving:.2f} {cur} more. New or used? "
+                        f'Set condition = "new" or condition = "used" in kit.toml (used parts can be scratched '
+                        f"or faded).")
+
+
+def condition_notices(report: StockReport) -> list[Notice]:
+    """Lines bought in the other condition because the wanted one isn't in stock: flagged, nothing to ask."""
+    other = "used" if report.condition == "new" else "new"
+    return [Notice(f"{x.qty} x {x.name} in {colour_name(x.ldraw_color)}", f"{other} parts",
+                   f"no {report.condition} ones in stock, so the cart takes {other} ones")
+            for x in report.other_condition]

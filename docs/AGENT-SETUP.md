@@ -19,6 +19,16 @@ You were asked to set up Kitsmith and help the user design a LEGO® kit. Do thes
    before the key is saved; it is only needed for live stock.
 7. Start the interview from `AGENTS.md`: ask what they want to build.
 
+## Updating Kitsmith
+
+When the user asks to update Kitsmith (they don't need to know how):
+
+1. Run `uv tool install --python 3.12 --reinstall git+https://github.com/eliranchayo/kitsmith`.
+2. Tell the user to close this chat and open a new one in the same folder, so the new version starts. It brings
+   the folder's `AGENTS.md` up to date by itself.
+3. In the new chat, rebuild the kit they were working on (`build_kit`), so the carts and manual come from the
+   new version, and show them what changed.
+
 ## If something fails
 
 - `CERTIFICATE_VERIFY_FAILED` or `self-signed certificate in certificate chain`: the network inspects HTTPS

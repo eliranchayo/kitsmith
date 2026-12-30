@@ -57,3 +57,39 @@ def test_old_questions_are_cleared_after_a_good_build(tmp_path):
     assert main(["build", str(d), "--offline-fixtures", str(d / "fx.json")]) == 3
     assert main(["build", str(d), "--offline-fixtures", str(d / "offline-stock.json")]) == 0
     assert not (d / "out" / "questions.md").exists()
+
+
+def _with_cheaper_used(d):
+    fx = json.loads((d / "offline-stock.json").read_text())
+    used = [dict(o, store_id="used shop", store_name="Used Shop", price=o["price"] / 4, condition="used")
+            for o in fx["offers"]]
+    fx["offers"] += used
+    (d / "fx.json").write_text(json.dumps(fx))
+    return d / "fx.json"
+
+
+def test_cheaper_used_parts_ask_once_per_build(tmp_path, capsys):
+    d = copy_bench(tmp_path)
+    assert main(["build", str(d), "--offline-fixtures", str(_with_cheaper_used(d))]) == 3
+    q = (d / "out" / "questions.md").read_text(encoding="utf-8")
+    assert q.count("used") >= 1 and "New or used?" in q and q.count("\n- ") == 1  # one question for the build
+    assert 'condition = "used"' in q
+
+
+def test_chosen_condition_is_not_asked_again(tmp_path):
+    d = copy_bench(tmp_path)
+    fx = _with_cheaper_used(d)
+    (d / "kit.toml").write_text((d / "kit.toml").read_text() + 'condition = "new"\n')
+    assert main(["build", str(d), "--offline-fixtures", str(fx)]) == 0
+    assert "Used Shop" not in (d / "out" / "summary.md").read_text(encoding="utf-8")
+
+
+def test_only_used_parts_are_flagged(tmp_path):
+    d = copy_bench(tmp_path)
+    fx = json.loads((d / "offline-stock.json").read_text())
+    for o in fx["offers"]:
+        o["condition"] = "used"
+    (d / "fx.json").write_text(json.dumps(fx))
+    assert main(["build", str(d), "--offline-fixtures", str(d / "fx.json")]) == 0  # nothing to choose: no question
+    notices = (d / "out" / "notices.md").read_text(encoding="utf-8")
+    assert "used" in notices and "no new" in notices

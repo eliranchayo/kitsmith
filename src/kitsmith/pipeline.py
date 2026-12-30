@@ -20,7 +20,7 @@ from .render import DEFAULT_VIEWS, Renderer
 from .scene import Scene
 from .stock import stock
 from .stores import Lot, StorePlan, pick_stores
-from .swaps import SwapQuestion, auto_swaps, visible_swaps
+from .swaps import SwapQuestion, auto_swaps, condition_notices, condition_question, visible_swaps
 
 OK, GATE_FAILED, NEEDS_ANSWER, CART_MISMATCH, STILL_MISSING = 0, 1, 3, 4, 5
 
@@ -67,7 +67,7 @@ def build(scene: Scene, client: BrickOwlClient, *, country: str | None = None, m
 
     lines, bom_notices = bom(model)
     res.notices += bom_notices
-    st = stock(lines, client, country, excluded=kit.excluded_stores, abroad=abroad)
+    st = stock(lines, client, country, excluded=kit.excluded_stores, abroad=abroad, condition=kit.condition)
     where = f"{country} + abroad" if abroad else country
     log(f"Stock ({where}): {len(st.available)} lines in stock, {len(st.short)} short, {len(st.unmapped)} unmapped")
 
@@ -84,9 +84,12 @@ def build(scene: Scene, client: BrickOwlClient, *, country: str | None = None, m
             ldr = write_model(model, out, report)
             lines, bom_notices = bom(model)
             res.notices = bom_notices + swap_notices
-            st = stock(lines, client, country, excluded=kit.excluded_stores, abroad=abroad)
+            st = stock(lines, client, country, excluded=kit.excluded_stores, abroad=abroad, condition=kit.condition)
 
     res.questions = visible_swaps(st, client)
+    res.notices += condition_notices(st)
+    if st.used_saving:  # one question for the whole build, never part by part
+        res.questions.append(condition_question(st))
     (out / "questions.md").unlink(missing_ok=True)  # never leave the questions of an earlier run
     write_notices(res.notices, out / "notices.md", "Notices: automatic swaps and risks")
     write_bom_csv(lines, out / "bom.csv")
@@ -105,6 +108,11 @@ def build(scene: Scene, client: BrickOwlClient, *, country: str | None = None, m
     res.cart_check = check_carts(lines, files)
     log(plan.summary())
     log(res.cart_check.text())
+    if files.page:
+        log(f"Carts: open {files.page}, log in to Brick Owl, press one button per store")
+    used = sum(lot.qty for lot in plan.lots if lot.offer.condition == "used")
+    if used:
+        log(f"Used parts in the carts: {used} (new: {sum(lot.qty for lot in plan.lots) - used})")
     if plan.buy_elsewhere:
         log(f"!! {sum(q for _, q in plan.buy_elsewhere)} part(s) are NOT in any Brick Owl cart: "
             f"buy them from {files.buy_elsewhere}")
@@ -203,7 +211,7 @@ def order_check(scene: Scene, client: BrickOwlClient, items: list[OrderItem], la
                                        f"carts/ (or redesign those spots).\n", encoding="utf-8")
         short = [BomLine(x.ldraw_id, x.ldraw_color, x.name, q, x.bo_design, x.contains) for x, q in chk.missing]
         st = stock(short, client, scene.kit.country, excluded=scene.kit.excluded_stores,
-                   abroad=scene.kit.abroad)
+                   abroad=scene.kit.abroad, condition=scene.kit.condition)
         plan = pick_stores(short, st, mode=scene.kit.mode, home=scene.kit.country, shipping=scene.kit.shipping)
         files = write_carts(plan, client, ab / "carts")
         say(plan.summary())

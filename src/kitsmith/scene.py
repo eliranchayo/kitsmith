@@ -28,6 +28,7 @@ class KitConfig:
     shipping: float = 25.0  # flat per-store shipping estimate, in the store currency
     abroad: bool = False  # also use stores outside `country` (third on the "can't be bought" ladder)
     size_labels: bool = False  # "2 x 4" under each part in a step's parts strip, only if the user asks for it
+    condition: str | None = None  # "new" or "used" once the user chose; None = not asked yet (new is used)
 
     @classmethod
     def read(cls, path: Path) -> KitConfig:
@@ -42,7 +43,17 @@ class KitConfig:
             shipping=float(data.get("shipping", 25.0)),
             abroad=bool(data.get("abroad", False)),
             size_labels=bool(data.get("size_labels", False)),
+            condition=_condition(data.get("condition")),
         )
+
+
+def _condition(value: object) -> str | None:
+    if value is None:
+        return None
+    v = str(value).strip().lower()
+    if v not in ("new", "used"):
+        raise KitsmithError(f'kit.toml: condition must be "new" or "used", not {value!r}')
+    return v
 
 
 @dataclass

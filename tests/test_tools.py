@@ -88,3 +88,35 @@ def test_setup_saves_and_checks_key(tmp_path, monkeypatch, capsys, verdict, code
 
     key = load_config().brickowl_key
     assert key is not None and key.reveal() == "very-secret-key"
+
+
+def test_old_kitsmith_instructions_are_refreshed(tmp_path):
+    """After an update, a workspace's AGENTS.md written by an older Kitsmith is replaced; the user does nothing."""
+    from kitsmith.agent import instructions, new_workspace, refresh_instructions
+
+    ws = tmp_path / "ws"
+    new_workspace(ws, name="X")
+    old = "# Kitsmith: instructions for the agent\n\nolder text\n"
+    (ws / "AGENTS.md").write_text(old, encoding="utf-8")
+    assert refresh_instructions(ws) is True
+    assert (ws / "AGENTS.md").read_text(encoding="utf-8") == instructions()
+    assert refresh_instructions(ws) is False  # already current
+
+
+def test_users_own_agents_file_is_never_touched(tmp_path):
+    from kitsmith.agent import refresh_instructions
+
+    (tmp_path / "AGENTS.md").write_text("# My own rules\n", encoding="utf-8")
+    assert refresh_instructions(tmp_path) is False
+    assert (tmp_path / "AGENTS.md").read_text(encoding="utf-8") == "# My own rules\n"
+    assert refresh_instructions(tmp_path / "nothing-here") is False
+
+
+def test_new_refreshes_old_kitsmith_instructions(tmp_path):
+    from kitsmith.agent import instructions, new_workspace
+
+    ws = tmp_path / "ws"
+    new_workspace(ws, name="X")
+    (ws / "AGENTS.md").write_text("# Kitsmith: instructions for the agent\n\nolder\n", encoding="utf-8")
+    new_workspace(ws, name="X")
+    assert (ws / "AGENTS.md").read_text(encoding="utf-8") == instructions()

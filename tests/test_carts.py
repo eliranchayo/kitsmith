@@ -49,3 +49,46 @@ def test_check_catches_a_missing_item(tmp_path):
     ET.ElementTree(root).write(f)
     check = check_carts([A, C], files)
     assert not check.match and check.diff
+
+
+def _forms(page):
+    import html
+    import json
+    import re
+
+    text = page.read_text(encoding="utf-8")
+    forms = re.findall(r'<form method="post" action="([^"]+)"[^>]*><input type="hidden" name="data" value="([^"]+)">',
+                       text)
+    return {action: json.loads(html.unescape(data))["items"] for action, data in forms}
+
+
+def test_one_add_to_cart_button_per_store(tmp_path):
+    lines = [A, C]
+    offers = [offer(A, "S1", 5, 1.0), offer(C, "S1", 4, 1.0), offer(C, "S2", 4, 1.0)]
+    _, p, files = make(tmp_path, lines, offers)
+    forms = _forms(files.page)
+    assert set(forms) == {"https://s1.brickowl.com/addtocart", "https://s2.brickowl.com/addtocart"}
+    for store in p.stores:
+        want = sorted((lot.offer.lot_id, str(lot.qty)) for lot in p.store_lots(store))
+        got = sorted((i["lot_id"], i["qty"]) for i in forms[f"https://{store}.brickowl.com/addtocart"])
+        assert got == want
+
+
+def test_buttons_are_checked_against_the_parts_list(tmp_path):
+    lines = [A, C, WEIRD]
+    _, _, files = make(tmp_path, lines, [offer(A, "S1", 5, 1.0), offer(C, "S1", 9, 1.0)])
+    check = check_carts(lines, files)
+    assert check.match, check.diff
+    six, five = "&quot;qty&quot;: &quot;6&quot;", "&quot;qty&quot;: &quot;5&quot;"
+    files.page.write_text(files.page.read_text(encoding="utf-8").replace(six, five), encoding="utf-8")  # one too few
+    assert not check_carts(lines, files).match
+
+
+def test_store_without_lot_ids_falls_back_to_the_wanted_list(tmp_path):
+    from dataclasses import replace
+
+    o = replace(offer(A, "S1", 5, 1.0), lot_id="", store_url="")
+    _, _, files = make(tmp_path, [A], [o])
+    text = files.page.read_text(encoding="utf-8")
+    assert "<form" not in text and "wanted-s1.xml" in text
+    assert check_carts([A], files).match
