@@ -116,7 +116,7 @@ def build(scene: Scene, client: BrickOwlClient, *, country: str | None = None, m
     with Renderer(lib) as r:
         r.load(ldr)
         r.render_views(DEFAULT_VIEWS, out / "renders")
-    res.manual = build_manual(model, ldr, kit, lines, plan, out / "manual", lib)  # type: ignore[arg-type]
+    res.manual = build_manual(model, kit, lines, plan, out / "manual", lib)  # type: ignore[arg-type]
     log(f"Manual: {res.manual.print_pdf} ({res.manual.pages} pages) and {res.manual.reading_pdf}")
     write_notices(res.notices, out / "notices.md", "Notices: automatic swaps and risks")
     (out / "summary.md").write_text("# Build summary\n\n```\n" + "\n".join(res.log) + "\n```\n", encoding="utf-8")
@@ -188,7 +188,7 @@ def order_check(scene: Scene, client: BrickOwlClient, items: list[OrderItem], la
             # the extra parts are already in `items`, so comparing the new parts list counts them as bought
             lines, _ = bom(model)
             chk = compare(lines, items, client, also_missing)
-    ldr = write_model(model, ab)
+    write_model(model, ab)  # the as-bought model.ldr
     (ab / "model.pkl").write_bytes(pickle.dumps(model))
     write_notices(notices, ab / "notices.md", "As-bought swaps")
     write_bom_csv(lines, ab / "bom.csv")
@@ -212,7 +212,7 @@ def order_check(scene: Scene, client: BrickOwlClient, items: list[OrderItem], la
     from .fx import home_currency
 
     bought = _bought_plan(lines, items, client, home_currency(scene.kit.country))
-    m = build_manual(model, ldr, scene.kit, lines, bought, ab / "manual", find_ldraw_library(),  # type: ignore[arg-type]
+    m = build_manual(model, scene.kit, lines, bought, ab / "manual", find_ldraw_library(),  # type: ignore[arg-type]
                      banner=banner)
     say(f"As-bought manual: {m.print_pdf}")
     return code

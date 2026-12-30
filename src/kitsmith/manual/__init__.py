@@ -20,6 +20,7 @@ from ..render import DEFAULT_VIEWS, Renderer, draw_pointer, outline_boxes
 from ..scene import KitConfig
 from ..stores import StorePlan
 from ..swaps import colour_name
+from .steps import split_steps
 
 TRADEMARK = "LEGO® is a trademark of the LEGO Group, which does not sponsor, authorize, or endorse this project."
 LDRAW_CREDIT = ("Part shapes from the LDraw parts library (library.ldraw.org), licensed CC BY 4.0. "
@@ -114,14 +115,19 @@ def _row(pic: str, qty: int, ldraw_id: str, colour: int, name: str) -> str:
 HEAD = "<table><tr><th></th><th>Qty</th><th>Colour</th><th>Part</th><th>ID</th><th></th></tr>"
 
 
-def build_manual(model: bl.LegoBuild, ldr: Path, kit: KitConfig, lines: list[BomLine], plan: StorePlan,
+def build_manual(model: bl.LegoBuild, kit: KitConfig, lines: list[BomLine], plan: StorePlan,
                  out: Path, ldraw_lib: Path, banner: str | None = None) -> ManualResult:
-    """`banner`: None = built from the plan (says so on the cover); otherwise e.g. 'Checked against order 123'."""
+    """`banner`: None = built from the plan (says so on the cover); otherwise e.g. 'Checked against order 123'.
+    Steps with more than MAX_NEW_PARTS new parts are split into small steps (`steps.split_steps`); `kit.bags` count
+    the scene's own steps."""
     out = Path(out)
     img_dir = out / "images"
     pages: list[str] = []
     title = html.escape(kit.name)
-    bags = tuple(kit.bags) or (0,)
+    model, bags = split_steps(model, tuple(kit.bags) or (0,))
+    out.mkdir(parents=True, exist_ok=True)
+    ldr = out / "steps.ldr"  # the model as the manual builds it, with the split steps
+    ldr.write_text(bl.to_ldraw(model), encoding="utf-8")
     n_bags = bag_of(len(model.steps) - 1, bags) if model.steps else 1
     shown = {x.ldraw_id: x.contains[0] for x in lines if x.contains}  # picture of an assembled piece
     names = {(x.ldraw_id, x.ldraw_color): x.name for x in lines}

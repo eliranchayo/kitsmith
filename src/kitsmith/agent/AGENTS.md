@@ -62,8 +62,10 @@ Ask one question at a time, and offer your own suggestion with each one.
    that returns a `bl.LegoBuild`; `kit.toml` holds the name, country and bags.
 2. Use common parts. Search with `part_search` and prefer what comes first: bricks, plates, tiles and slopes in
    common colours. Avoid printed and stickered parts unless the user asks for one.
-3. Declare the build order as you go: `m.add_step()` starts a new step. Group steps into bags in `kit.toml`
-   (`bags = [0, 4]` means bag 1 starts at step 1, bag 2 at step 5).
+3. Declare the build order as you go: `m.add_step()` starts a new step. Make each step one area (the base, a
+   wall, the left logo symbol, the sofa). Kitsmith splits any step with more than 6 new parts into small steps for
+   the manual, lowest layer first. Group steps into bags in `kit.toml` (`bags = [0, 4]` means bag 1 starts at
+   your step 1, bag 2 at your step 5); bags count your own steps, not the manual's.
 4. Build minifigs with `bl.minifig(...)`; Kitsmith turns them into the assembled parts stores sell (legs
    with hips, torso with arms and hands). Stores sell torsos assembled only in some arm + hand colours:
    `kitsmith torsos` lists them. `arm_color` defaults to the torso colour, so a red torso gets red arms

@@ -211,7 +211,8 @@ Brick Owl's pages change from time to time. If the import option has moved, sear
   bag labels to cut out. The sorting sheets double as a count sheet (section 9).
 - **Minifig pages** before the steps that use them.
 - **Step pages**: the parts for the step, and a red pointer on each new part. A new part that is hidden behind
-  others in that view gets a dashed outline instead.
+  others in that view gets a dashed outline instead. A page never has more than 6 new parts: a bigger step in the
+  scene is split into small steps for you, lowest layer first, each one standing on what is already built.
 - **Final page** with the finished model, the LDraw credit and the trademark line.
 
 ## 7. Settings in kit.toml
@@ -220,7 +221,8 @@ Brick Owl's pages change from time to time. If the import option has moved, sear
 name = "Sofa night"
 country = "DE"          # ship to; stores in this country are used first
 mode = "fewest"         # fewest | cheapest | fastest
-bags = [0, 4]           # step index where each bag starts: bag 1 = steps 1-4, bag 2 = step 5 on
+bags = [0, 4]           # scene step where each bag starts: bag 1 = steps 1-4, bag 2 = step 5 on
+                        # (the scene's own steps; the manual may split them into more)
 abroad = false          # also use stores in other countries
 pinned_stores = []      # always prefer these stores when they have the whole line
 excluded_stores = []    # never use these stores (name or id)

@@ -3,12 +3,13 @@ from collections import Counter
 
 import pytest
 
-from helpers import offer
+from helpers import logo, offer
 from kitsmith.bom import bom, color_code
 from kitsmith.brickowl.fake import FakeBrickOwl
 from kitsmith.gate import write_model
 from kitsmith.ldraw_lib import find_ldraw_library
 from kitsmith.manual import build_manual, step_parts
+from kitsmith.manual.steps import split_steps
 from kitsmith.scene import load_scene
 from kitsmith.stock import stock
 from kitsmith.stores import pick_stores
@@ -28,8 +29,8 @@ def manual(tmp_path_factory):
     lines, _ = bom(scene.model)
     fake = FakeBrickOwl([offer(x, "Store One", 50, 1.0) for x in lines])
     plan = pick_stores(lines, stock(lines, fake, "IL"), home="IL")
-    ldr = write_model(scene.model, scene.out)
-    return scene, lines, build_manual(scene.model, ldr, scene.kit, lines, plan, scene.out / "manual", LIB)
+    write_model(scene.model, scene.out)
+    return scene, lines, build_manual(scene.model, scene.kit, lines, plan, scene.out / "manual", LIB)
 
 
 def pdf_pages(path):
@@ -122,8 +123,8 @@ def test_minifig_page(tmp_path):
     lines, _ = bom(m)
     fake = FakeBrickOwl([offer(x, "S", 9, 1.0) for x in lines])
     plan = pick_stores(lines, stock(lines, fake, "IL"), home="IL")
-    ldr = write_model(m, tmp_path)
-    res = build_manual(m, ldr, KitConfig(name="Fig"), lines, plan, tmp_path / "manual", LIB, banner="Checked")
+    write_model(m, tmp_path)
+    res = build_manual(m, KitConfig(name="Fig"), lines, plan, tmp_path / "manual", LIB, banner="Checked")
     html = res.html.read_text(encoding="utf-8")
     assert "Build the minifigure" in html and "Checked" in html
     assert res.pages == 4 + 1 + 2 + 1  # cover, store, bag, labels + figure + 2 steps + final
@@ -155,5 +156,23 @@ def test_long_sorting_sheet_is_not_cut_off(tmp_path):
     lines, _ = bom(m)
     fake = FakeBrickOwl([offer(x, "S", 99, 1.0) for x in lines])
     plan = pick_stores(lines, stock(lines, fake, "IL"), home="IL")
-    res = build_manual(m, write_model(m, tmp_path), KitConfig(name="Many"), lines, plan, tmp_path / "man", LIB)
+    res = build_manual(m, KitConfig(name="Many"), lines, plan, tmp_path / "man", LIB)
     assert pdf_pages(res.print_pdf) > res.pages
+
+
+def test_logo_manual_has_small_steps(tmp_path):
+    """A 30-brick step (the first Mac test: one page per logo symbol) comes out as pages of at most 6 new parts."""
+    from kitsmith.scene import KitConfig
+
+    m = logo(minifig=True)
+    lines, _ = bom(m)
+    fake = FakeBrickOwl([offer(x, "S", 99, 1.0) for x in lines])
+    plan = pick_stores(lines, stock(lines, fake, "IL"), home="IL")
+    res = build_manual(m, KitConfig(name="Logo", bags=(0, 2)), lines, plan, tmp_path / "man", LIB)
+    split, _ = split_steps(m, (0, 2))
+    html = res.html.read_text(encoding="utf-8")
+    assert html.count('class="page step"') == len(split.steps) >= 7
+    assert all(len(g) <= 6 for g in split.steps)
+    assert "Bag 2" in html.split('class="page step"')[-1]  # the agent's step 3 is still bag 2
+    assert "Bag 2" not in html.split('class="page step"')[-2]
+    assert (tmp_path / "man" / "steps.ldr").exists()
