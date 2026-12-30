@@ -199,7 +199,8 @@ opens that store's cart in a new tab with the parts already in it. Check out at 
 
 New or used: Kitsmith buys new parts unless you say otherwise. If used ones would be cheaper, it asks once per
 build and shows the difference; your answer goes into `kit.toml` as `condition = "new"` or `"used"`. Parts that
-only come in the other condition are bought that way and listed in `notices.md`.
+only come in the other condition are bought that way and listed in `notices.md`. When your country has only used ones
+but stores abroad have new ones, it asks once whether to buy new from abroad (more expensive, ships separately).
 
 **Fallback, if a store has no button or a button fails:** each `wanted-<store>.xml` is a wanted list in
 BrickLink XML format, for one store.

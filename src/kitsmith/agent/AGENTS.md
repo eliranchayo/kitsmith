@@ -98,7 +98,9 @@ visible change is needed. For each question in `questions.md`, ask the user, in 
 New or used parts: new is the default. If used parts would be cheaper, `questions.md` asks once for the whole
 build: tell the user how much more new costs, suggest new (used parts can be scratched or faded), and write their
 answer into `kit.toml` as `condition = "new"` or `condition = "used"`. Never decide it for them. Parts that only
-come in the other condition are used anyway and listed in `notices.md`; mention them.
+come in the other condition are used anyway and listed in `notices.md`; mention them. If the only new ones are
+abroad, `questions.md` asks once whether to buy new from abroad (it costs more and ships separately): on yes, set
+`abroad = true` and `condition = "new"`; on no, keep the used parts.
 
 Store picking: the default is the fewest stores (`mode = "fewest"`), with the price shown. The user can ask for
 `cheapest` or `fastest` (home stores first), pin stores (`pinned_stores`) or leave stores out

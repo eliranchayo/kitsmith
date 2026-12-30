@@ -92,3 +92,18 @@ def test_no_saving_when_new_is_cheaper():
     o = [offer(RED_2X4, "A", 10, 0.3), offer(RED_2X4, "B", 10, 0.4, condition="used")]
     report = stock([RED_2X4], FakeBrickOwl(o), "IL")
     assert RED_2X4 not in report.used_saving
+
+
+def test_new_abroad_is_offered_when_home_has_only_used():
+    o = [offer(RED_2X4, "B", 10, 0.4, condition="used"), offer(RED_2X4, "Away", 10, 0.9, country="DE")]
+    report = stock([RED_2X4], FakeBrickOwl(o), "IL")
+    assert {x.condition for x in report.available[RED_2X4]} == {"used"}  # the cart stays at home for now
+    assert report.new_abroad[RED_2X4] == pytest.approx((0.9 - 0.4) * 3)  # extra cost of new from abroad
+
+
+def test_no_new_abroad_question_when_used_was_chosen_or_abroad_is_on():
+    o = [offer(RED_2X4, "B", 10, 0.4, condition="used"), offer(RED_2X4, "Away", 10, 0.9, country="DE")]
+    assert stock([RED_2X4], FakeBrickOwl(o), "IL", condition="used").new_abroad == {}
+    anywhere = stock([RED_2X4], FakeBrickOwl(o), "IL", abroad=True, condition="new")
+    assert anywhere.new_abroad == {}
+    assert {x.condition for x in anywhere.available[RED_2X4]} == {"new"}

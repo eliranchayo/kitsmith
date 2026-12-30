@@ -20,6 +20,7 @@ class StockReport:
     condition: str = "new"  # the condition in use: "new" unless the user chose "used"
     used_saving: dict[BomLine, float] = field(default_factory=dict)  # new chosen by default, used would be cheaper
     other_condition: list[BomLine] = field(default_factory=list)  # not enough in the wanted condition: other used
+    new_abroad: dict[BomLine, float] = field(default_factory=dict)  # only used at home, new abroad: extra cost
 
     def usable(self, o: Offer) -> bool:
         """Whether this offer's store may be used: home country, or anywhere when abroad is allowed."""
@@ -77,6 +78,11 @@ def stock(lines: list[BomLine], client: BrickOwlClient, ship_to: str, excluded: 
         elif sum(o.qty for o in offers) >= line.qty:
             r.available[line] = offers
             r.other_condition.append(line)
+            if want == "new" and not abroad:
+                away_new = [o for o in every if o not in offers and (o.condition or "new") == "new"]
+                new, used = _fill_cost(away_new, line.qty), _fill_cost(offers, line.qty)
+                if new is not None and used is not None:
+                    r.new_abroad[line] = new - used
         else:
             r.short.append(line)
             r.partial[line] = offers

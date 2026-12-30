@@ -20,7 +20,7 @@ from .render import DEFAULT_VIEWS, Renderer
 from .scene import Scene
 from .stock import stock
 from .stores import Lot, StorePlan, pick_stores
-from .swaps import SwapQuestion, auto_swaps, condition_notices, condition_question, visible_swaps
+from .swaps import SwapQuestion, abroad_new_question, auto_swaps, condition_notices, condition_question, visible_swaps
 
 OK, GATE_FAILED, NEEDS_ANSWER, CART_MISMATCH, STILL_MISSING = 0, 1, 3, 4, 5
 
@@ -90,6 +90,8 @@ def build(scene: Scene, client: BrickOwlClient, *, country: str | None = None, m
     res.notices += condition_notices(st)
     if st.used_saving:  # one question for the whole build, never part by part
         res.questions.append(condition_question(st))
+    if st.new_abroad:
+        res.questions.append(abroad_new_question(st))
     (out / "questions.md").unlink(missing_ok=True)  # never leave the questions of an earlier run
     write_notices(res.notices, out / "notices.md", "Notices: automatic swaps and risks")
     write_bom_csv(lines, out / "bom.csv")

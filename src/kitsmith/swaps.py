@@ -217,9 +217,24 @@ def condition_question(report: StockReport) -> SwapQuestion:
                         f"or faded).")
 
 
+def abroad_new_question(report: StockReport) -> SwapQuestion:
+    """Only used parts at home for some lots, new ones abroad: ask once whether to buy new from abroad."""
+    extra = sum(report.new_abroad.values())
+    cur = next((o.currency for x in report.new_abroad for o in report.offers(x) if o.currency), "")
+    n = len(report.new_abroad)
+    return SwapQuestion(None, ["used from home", "new from abroad"],
+                        f"No new parts in {report.ship_to} for {n} lot(s). New ones are in stock abroad (about "
+                        f"{extra:.2f} {cur} more for the parts, shipped separately). Use stores abroad for new parts? "
+                        f'Set abroad = true and condition = "new" in kit.toml, or keep the used parts.')
+
+
 def condition_notices(report: StockReport) -> list[Notice]:
-    """Lines bought in the other condition because the wanted one isn't in stock: flagged, nothing to ask."""
+    """Lines bought in the other condition because the wanted one isn't in stock: flagged, nothing to ask.
+    More than 3 such lines become one line."""
     other = "used" if report.condition == "new" else "new"
+    if len(report.other_condition) > 3:
+        return [Notice(f"{len(report.other_condition)} lots", f"{other} parts",
+                       f"no {report.condition} ones in stock in {report.ship_to}, so the carts take {other} ones")]
     return [Notice(f"{x.qty} x {x.name} in {colour_name(x.ldraw_color)}", f"{other} parts",
                    f"no {report.condition} ones in stock, so the cart takes {other} ones")
             for x in report.other_condition]

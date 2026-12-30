@@ -93,3 +93,19 @@ def test_only_used_parts_are_flagged(tmp_path):
     assert main(["build", str(d), "--offline-fixtures", str(d / "fx.json")]) == 0  # nothing to choose: no question
     notices = (d / "out" / "notices.md").read_text(encoding="utf-8")
     assert "used" in notices and "no new" in notices
+
+
+def test_new_parts_abroad_are_offered_once(tmp_path):
+    d = copy_bench(tmp_path)
+    fx = json.loads((d / "offline-stock.json").read_text())
+    away = [dict(o, store_id="away shop", store_name="Away Shop", country="DE", price=o["price"] * 2)
+            for o in fx["offers"]]
+    for o in fx["offers"]:
+        o["condition"] = "used"
+    fx["offers"] += away
+    (d / "fx.json").write_text(json.dumps(fx))
+    assert main(["build", str(d), "--offline-fixtures", str(d / "fx.json")]) == 3
+    q = (d / "out" / "questions.md").read_text(encoding="utf-8")
+    assert q.count("\n- ") == 1 and "abroad" in q and "abroad = true" in q
+    notices = (d / "out" / "notices.md").read_text(encoding="utf-8")
+    assert notices.count("no new") == 1  # one line for all the used lots, not one per lot
