@@ -80,7 +80,9 @@ Ask one question at a time, and offer your own suggestion with each one.
 
 ## 3. Design loop
 
-Change, check, render, show. Repeat until the user says they like the look. Keep every change small enough
+Change, check, render, show. Repeat until the user says they like the look. When the user gave a picture, pass
+it as `reference` to `render_scene` (`kitsmith render <scene> --reference <picture>`) and show the side-by-side
+first, so they can judge "does it look like it?" at a glance. Keep every change small enough
 that the user can see what moved. When something can't be done with real parts, say so and offer the nearest
 buildable option.
 

@@ -79,9 +79,9 @@ def _torsos(args) -> int:
 
 
 def _render(args) -> int:
-    pv = preview(load_scene(args.scene), args.view or None)
+    pv = preview(load_scene(args.scene), args.view or None, reference=args.reference)
     print(pv.gate.text())
-    for p in pv.images:
+    for p in [*pv.images, *([pv.compare] if pv.compare else [])]:
         print(f"Wrote {p}")
     return 0 if pv.gate.ok else 1
 
@@ -239,7 +239,8 @@ def main(argv: list[str] | None = None) -> int:
     to.set_defaults(fn=_torsos)
     r = sub.add_parser("render", help="design-loop preview: the checked model from 2-4 angles (out/preview/)")
     r.add_argument("scene")
-    r.add_argument("--view", action="append", choices=["front34", "right34", "front", "top"])
+    r.add_argument("--view", action="append", choices=["front34", "right34", "front", "top", "mosaic"])
+    r.add_argument("--reference", help="the user's picture: also writes out/preview/compare.png, side by side")
     r.set_defaults(fn=_render)
     st = sub.add_parser("status", help="what is set up (key saved or not, LDraw library, version)")
     st.set_defaults(fn=_status)

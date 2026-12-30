@@ -86,15 +86,17 @@ async def check_scene(scene_dir: str) -> dict:
 
 @server.tool(structured_output=False)
 @_guard
-async def render_scene(scene_dir: str, views: list[str] | None = None) -> list[Any]:
-    """Design-loop preview of the checked model. Views: front34, right34, front, top (default all four).
+async def render_scene(scene_dir: str, views: list[str] | None = None, reference: str | None = None) -> list[Any]:
+    """Design-loop preview of the checked model. Views: front34, right34, front, top (default all four; a mosaic:
+    mosaic). reference: the user's picture; the reply then starts with the picture and the model side by side.
     Show the images to the user. A model that fails the gate is not drawn; the reply says why."""
 
     def go():
-        pv = tools.preview(load_scene(scene_dir), views)
+        pv = tools.preview(load_scene(scene_dir), views, reference=reference)
         if not pv.gate.ok:
             return [pv.gate.text()]
-        return [pv.gate.text(), *(Image(path=p) for p in pv.images), "Saved: " + ", ".join(map(str, pv.images))]
+        shown = [*([pv.compare] if pv.compare else []), *pv.images]
+        return [pv.gate.text(), *(Image(path=p) for p in shown), "Saved: " + ", ".join(map(str, shown))]
 
     return await _run(go)
 

@@ -126,3 +126,19 @@ def test_design_preview_of_a_mosaic_faces_the_picture(tmp_path):
     scene = load_scene(write_mosaic_scene(tmp_path / "heart.png", tmp_path / "k", name="Heart", width=16))
     pv = preview(scene)
     assert [p.stem for p in pv.images] == ["mosaic"]  # one picture, from the front and above
+
+
+@pytest.mark.render
+def test_preview_puts_the_picture_next_to_the_model(tmp_path):
+    from kitsmith.ldraw_lib import find_ldraw_library
+    from kitsmith.tools import preview
+
+    if find_ldraw_library() is None:
+        pytest.skip("LDraw library missing: run `kitsmith setup`")
+    heart().save(tmp_path / "heart.png")
+    scene = load_scene(write_mosaic_scene(tmp_path / "heart.png", tmp_path / "k", name="Heart", width=16))
+    pv = preview(scene)  # a mosaic compares with its own picture.png
+    assert pv.compare is not None and pv.compare.name == "compare.png" and pv.compare.exists()
+    other = tmp_path / "other.png"
+    heart().save(other)
+    assert preview(scene, reference=other).compare == pv.compare

@@ -53,11 +53,13 @@ def part_search(terms: str, category: str | None = None, limit: int = 20, printe
 class Preview:
     gate: GateReport
     images: list[Path]
+    compare: Path | None = None  # the user's picture next to the model, when there is a picture
 
 
-def preview(scene: Scene, views: list[str] | None = None) -> Preview:
+def preview(scene: Scene, views: list[str] | None = None, reference: Path | str | None = None) -> Preview:
     """Design-loop render: the checked model from 2 to 4 angles. A model that fails the gate is not drawn
-    (everything shown must be buildable); the gate report says why."""
+    (everything shown must be buildable); the gate report says why. `reference`: the user's picture, put next to
+    the first view in out/preview/compare.png (a mosaic uses its own picture.png)."""
     from .ldraw_lib import find_ldraw_library
     from .render import Renderer
 
@@ -77,7 +79,16 @@ def preview(scene: Scene, views: list[str] | None = None) -> Preview:
     with Renderer(lib, size=PREVIEW_SIZE) as r:
         r.load(ldr)
         results = r.render_views(picked, scene.out / "preview")
-    return Preview(report, [x.png for x in results])
+    images = [x.png for x in results]
+    ref = Path(reference) if reference else scene.dir / "picture.png" if scene.kit.kind == "mosaic" else None
+    if ref is not None and not ref.exists():
+        raise KitsmithError(f"No picture at {ref}")
+    compare = None
+    if ref is not None and images:
+        from .render.compare import side_by_side
+
+        compare = side_by_side(ref, images[0], scene.out / "preview" / "compare.png")
+    return Preview(report, images, compare)
 
 
 def status() -> dict:
