@@ -176,3 +176,9 @@ def test_logo_manual_has_small_steps(tmp_path):
     assert "Bag 2" in html.split('class="page step"')[-1]  # the agent's step 3 is still bag 2
     assert "Bag 2" not in html.split('class="page step"')[-2]
     assert (tmp_path / "man" / "steps.ldr").exists()
+    first = html.split('class="page step"')[3]  # a red page: 1 x 1 bricks
+    assert "<span class='size'>1 x 1</span>" in first  # size label under the part picture
+    from PIL import Image
+
+    w, h = Image.open(tmp_path / "man" / "images" / "step-003.png").size
+    assert w / h > 1100 / 880 + 0.2  # cropped to the long, low model, not the 1100 x 880 frame

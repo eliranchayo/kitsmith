@@ -45,3 +45,15 @@ def test_visible_swap_stops_with_question(tmp_path, capsys):
     assert "can't be bought" in q
     assert not (d / "out" / "carts").exists()
     assert "questions.md" in capsys.readouterr().out
+
+
+def test_old_questions_are_cleared_after_a_good_build(tmp_path):
+    """The Mac test left questions.md from an earlier run next to a finished kit."""
+    d = copy_bench(tmp_path)
+    fx = json.loads((d / "offline-stock.json").read_text())
+    for o in [o for o in fx["offers"] if o["design"] == fx["offers"][0]["design"]]:
+        o["color_id"], o["boid"] = "38", f"{o['design']}-38"
+    (d / "fx.json").write_text(json.dumps(fx))
+    assert main(["build", str(d), "--offline-fixtures", str(d / "fx.json")]) == 3
+    assert main(["build", str(d), "--offline-fixtures", str(d / "offline-stock.json")]) == 0
+    assert not (d / "out" / "questions.md").exists()

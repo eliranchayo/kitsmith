@@ -38,3 +38,4 @@ body.print .page.sorting { height: auto; min-height: 297mm; overflow: visible; }
 body.reading .page.sorting { height: auto; min-height: 210mm; overflow: visible; }
 tr { break-inside: avoid; }
 h2 { break-after: avoid; }
+.parts .size { font-size: 10pt; font-weight: 600; color: #222; margin-left: 1mm; }

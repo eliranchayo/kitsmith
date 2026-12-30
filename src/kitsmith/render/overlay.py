@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageChops, ImageDraw
 
 ARROW_COLOUR = (222, 0, 16)
 ARROW_DARK = (17, 17, 17)  # over red / orange / brown parts the red arrow gets lost (fountain, step 91)
@@ -42,3 +42,21 @@ def outline_boxes(png: Path, boxes: list[tuple[float, float, float, float]], out
     out = Path(out or png)
     img.save(out)
     return out
+
+
+def content_box(png: Path, margin: int = 0) -> tuple[int, int, int, int]:
+    """Pixel box (x0, y0, x1, y1) around everything that isn't background (the most common colour), grown by
+    `margin` and kept inside the image."""
+    img = Image.open(png).convert("RGB")
+    bg = max(img.getcolors(img.width * img.height) or [(0, (0, 0, 0))])[1]
+    box = ImageChops.difference(img, Image.new("RGB", img.size, bg)).getbbox()
+    if box is None:
+        return (0, 0, img.width, img.height)
+    x0, y0, x1, y1 = box
+    return (max(x0 - margin, 0), max(y0 - margin, 0), min(x1 + margin, img.width), min(y1 + margin, img.height))
+
+
+def crop(png: Path, box: tuple[int, int, int, int]) -> Path:
+    """Crop the picture in place."""
+    Image.open(png).crop(box).save(png)
+    return png

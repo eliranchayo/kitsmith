@@ -102,9 +102,9 @@ class Renderer:
         """Build step of each placement, in .ldr order."""
         return list(self._steps)
 
-    def _shot(self, view: View, out: Path, step: int | None) -> RenderResult:
+    def _shot(self, view: View, out: Path, step: int | None, fit: bool = False) -> RenderResult:
         arg = "null" if step is None else str(step)
-        r = self._eval(f"kitsmith.render({view.azimuth}, {view.elevation}, {arg})")
+        r = self._eval(f"kitsmith.render({view.azimuth}, {view.elevation}, {arg}, {str(fit).lower()})")
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_bytes(base64.b64decode(r["png"].split(",", 1)[1]))
         pts = {int(k): (float(v[0]), float(v[1])) for k, v in r["points"].items()}
@@ -114,9 +114,10 @@ class Renderer:
     def render_views(self, views: list[View], out_dir: Path) -> list[RenderResult]:
         return [self._shot(v, Path(out_dir) / f"{v.name}.png", None) for v in views]
 
-    def render_step(self, step: int, view: View, out: Path) -> RenderResult:
-        """The model up to and including `step` (0-based); `new_parts` = the parts added in it."""
-        res = self._shot(view, Path(out), step)
+    def render_step(self, step: int, view: View, out: Path, fit: bool = False) -> RenderResult:
+        """The model up to and including `step` (0-based); `new_parts` = the parts added in it. `fit`: frame only
+        the parts built so far (zoomed in), instead of the whole model."""
+        res = self._shot(view, Path(out), step, fit)
         res.new_parts = [i for i, s in enumerate(self._steps) if s == step]
         seen = self.visible_pixels([view], up_to_step=step)
         res.covered = [i for i in res.new_parts if seen.get(i, 0) == 0]

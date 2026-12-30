@@ -134,3 +134,54 @@ def test_pack_keeps_own_submodels(tmp_path):
     text, missing = pack_ldr(ldr, LIB)
     assert missing == []
     assert "0 FILE 3815b.dat" in text
+
+
+def test_content_box_finds_the_model_on_the_background(tmp_path):
+    from PIL import Image, ImageDraw
+
+    from kitsmith.render.overlay import content_box
+
+    img = Image.new("RGB", (400, 300), (128, 124, 120))
+    ImageDraw.Draw(img).rectangle([100, 120, 299, 159], fill=(220, 0, 0))
+    p = tmp_path / "a.png"
+    img.save(p)
+    x0, y0, x1, y1 = content_box(p, margin=10)
+    assert (x0, y0, x1, y1) == (90, 110, 310, 170)
+
+
+def test_content_box_stays_inside_the_image(tmp_path):
+    from PIL import Image
+
+    from kitsmith.render.overlay import content_box
+
+    img = Image.new("RGB", (100, 100), (128, 124, 120))  # the most common colour is the background
+    img.putpixel((2, 2), (0, 0, 0))
+    img.putpixel((97, 97), (0, 0, 0))
+    p = tmp_path / "b.png"
+    img.save(p)
+    assert content_box(p, margin=30) == (0, 0, 100, 100)
+
+
+@needs_lib
+def test_step_fit_zooms_in_on_what_is_built(tmp_path):
+    """Step 1 is a small plate; step 2 puts a brick far away. Framed on its own, step 1 shows the plate bigger."""
+    import bricklayer as bl
+
+    m = bl.LegoBuild()
+    m.add(bl.plate(4, 4, bl.Color.GREEN), (0, 0, 0))
+    m.add_step()
+    m.add(bl.brick(1, 1, 1, bl.Color.RED), (14, 14, 0))
+    ldr = write_model(m, tmp_path)
+    with Renderer(LIB) as r:
+        r.load(ldr)
+        first = r.render_step(0, DEFAULT_VIEWS[0], tmp_path / "s1.png", fit=True)
+        last = r.render_step(1, DEFAULT_VIEWS[0], tmp_path / "s2.png", fit=True)
+        same = r.render_step(0, DEFAULT_VIEWS[0], tmp_path / "s1-whole.png")
+        whole = r.render_step(1, DEFAULT_VIEWS[0], tmp_path / "s2-whole.png")
+
+    def width(res):
+        x0, _, x1, _ = res.boxes[0]
+        return x1 - x0
+
+    assert width(first) > width(last) * 1.1
+    assert width(same) == pytest.approx(width(whole), rel=0.01)  # without fit: framed for the whole model

@@ -87,6 +87,7 @@ def build(scene: Scene, client: BrickOwlClient, *, country: str | None = None, m
             st = stock(lines, client, country, excluded=kit.excluded_stores, abroad=abroad)
 
     res.questions = visible_swaps(st, client)
+    (out / "questions.md").unlink(missing_ok=True)  # never leave the questions of an earlier run
     write_notices(res.notices, out / "notices.md", "Notices: automatic swaps and risks")
     write_bom_csv(lines, out / "bom.csv")
     if res.questions and not accept_buy_elsewhere:

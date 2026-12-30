@@ -213,6 +213,7 @@ Brick Owl's pages change from time to time. If the import option has moved, sear
 - **Step pages**: the parts for the step, and a red pointer on each new part. A new part that is hidden behind
   others in that view gets a dashed outline instead. A page never has more than 6 new parts: a bigger step in the
   scene is split into small steps for you, lowest layer first, each one standing on what is already built.
+  Each picture is framed on what is built so far, and every part in the strip shows its size ("2 x 4").
 - **Final page** with the finished model, the LDraw credit and the trademark line.
 
 ## 7. Settings in kit.toml

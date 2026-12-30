@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import base64
 import html
+import re
 from collections import Counter
 from dataclasses import dataclass
 from importlib import resources
@@ -16,7 +17,7 @@ from typing import Any
 import bricklayer as bl
 
 from ..bom import BomLine, bom, color_code, part_name
-from ..render import DEFAULT_VIEWS, Renderer, draw_pointer, outline_boxes
+from ..render import DEFAULT_VIEWS, Renderer, content_box, crop, draw_pointer, outline_boxes
 from ..scene import KitConfig
 from ..stores import StorePlan
 from ..swaps import colour_name
@@ -106,6 +107,15 @@ class _Pics:
         return self.cache[key]
 
 
+PAD = 24  # px of background kept around what a step picture shows
+
+
+def _size(name: str) -> str:
+    """'Brick 2 x 4' -> a small '2 x 4' label under the part picture, so look-alike bricks can be told apart."""
+    m = re.search(r"\d+ x \d+(?: x \d+)?", name if " " in name else part_name(name))
+    return f"<span class='size'>{m.group(0)}</span>" if m else ""
+
+
 def _row(pic: str, qty: int, ldraw_id: str, colour: int, name: str) -> str:
     return (f'<tr><td>{pic}</td><td class="qty">{qty}x</td><td><span class="swatch" '
             f'style="background:{_rgb(colour)}"></span>{html.escape(colour_name(colour))}</td>'
@@ -149,13 +159,17 @@ def build_manual(model: bl.LegoBuild, kit: KitConfig, lines: list[BomLine], plan
         hero = r.render_views([DEFAULT_VIEWS[0]], img_dir)[0]
         steps = []
         for i in range(len(model.steps)):
-            res = r.render_step(i, DEFAULT_VIEWS[0], img_dir / f"step-{i + 1:03d}.png")
+            res = r.render_step(i, DEFAULT_VIEWS[0], img_dir / f"step-{i + 1:03d}.png", fit=True)
             for k in res.new_parts:
                 if k in res.covered and k in res.boxes:
                     outline_boxes(res.png, [res.boxes[k]])
                 elif k in res.points:
                     draw_pointer(res.png, res.points[k])
             steps.append(res)
+        # zoom in: each step is framed on the parts built so far (fit=True above), then cropped to what is drawn,
+        # pointers included, so the page shows the model, not the empty background around it
+        for res in [hero, *steps]:
+            crop(res.png, content_box(res.png, margin=PAD))
         # pictures for every part, rendered while the browser is up
         for x in lines:
             for pid in (x.contains or (x.ldraw_id,)):
@@ -212,8 +226,8 @@ def build_manual(model: bl.LegoBuild, kit: KitConfig, lines: list[BomLine], plan
                                 f"{x.qty}x {html.escape(x.name)}</div>" for x in flines)
                 pages.append(f'<div class="page figure"><h2>Build the minifigure</h2><div class="parts">{plist}</div>'
                              f'<img src="{_img(figs[fi])}"></div>')
-        plist = "".join(f"<div class='p'>{pics(shown.get(pid, pid), col)}{q}x</div>" for (pid, col), q in
-                        sorted(parts_by_step[i].items()))
+        plist = "".join(f"<div class='p'>{pics(shown.get(pid, pid), col)}{q}x{_size(names.get((pid, col)) or pid)}"
+                        "</div>" for (pid, col), q in sorted(parts_by_step[i].items()))
         hint = "<div class='bag'>Dashed outline: the part goes behind what you see.</div>" if res.covered else ""
         pages.append(f'<div class="page step"><div><div class="num">{i + 1}</div>'
                      f'<div class="bag">Bag {bag_of(i, bags)}</div><div class="parts">{plist}</div>{hint}</div>'
