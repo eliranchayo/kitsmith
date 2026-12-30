@@ -32,7 +32,8 @@ def build() -> bl.LegoBuild:
 STARTER_KIT = '''name = "{name}"
 country = "{country}"      # ship to; stores in this country are used first
 mode = "fewest"         # fewest | cheapest | fastest
-bags = [0]              # step index where each bag starts
+bags = [0]              # one bag; ask the user before splitting into bags
+size_labels = false     # part sizes ("2 x 4") in the steps, only if the user asks
 abroad = false          # also use stores in other countries (only after the user says yes)
 pinned_stores = []
 excluded_stores = []

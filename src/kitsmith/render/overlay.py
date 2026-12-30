@@ -60,3 +60,18 @@ def crop(png: Path, box: tuple[int, int, int, int]) -> Path:
     """Crop the picture in place."""
     Image.open(png).crop(box).save(png)
     return png
+
+
+def pointer_targets(points: list[tuple[float, float]], near: float = 150) -> list[tuple[float, float]]:
+    """One pointer per group of new parts that sit together on screen (within `near` px of each other, chained),
+    aimed at the part nearest the group's middle. A part on its own keeps its own pointer."""
+    groups: list[list[tuple[float, float]]] = []
+    for p in points:
+        hits = [g for g in groups if any(abs(p[0] - q[0]) <= near and abs(p[1] - q[1]) <= near for q in g)]
+        merged = [p] + [q for g in hits for q in g]
+        groups = [g for g in groups if g not in hits] + [merged]
+    out = []
+    for g in groups:
+        cx, cy = sum(x for x, _ in g) / len(g), sum(y for _, y in g) / len(g)
+        out.append(min(g, key=lambda q: (q[0] - cx) ** 2 + (q[1] - cy) ** 2))
+    return sorted(out, key=points.index)

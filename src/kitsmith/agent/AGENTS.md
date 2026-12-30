@@ -55,6 +55,10 @@ Ask one question at a time, and offer your own suggestion with each one.
 4. Size and budget feeling: small shelf piece (8 x 8 to 16 x 16 studs) or bigger (up to 32 x 32)?
 5. Where they live (the ship-to country, a two-letter code like IL, DE, US). Stores in that country are used
    first.
+6. Bags: should the parts come split into numbered bags (one per stage of the build, with bag labels to print),
+   or all in one bag? Suggest one bag for a small build. Without a yes, it is one bag (`bags = [0]`).
+7. Size labels: should the manual print each part's size ("2 x 4") next to its picture in every step? Suggest
+   no; it helps when many parts look alike. Only with a yes: `size_labels = true` in `kit.toml`.
 
 ## 2. First draft
 
@@ -64,8 +68,9 @@ Ask one question at a time, and offer your own suggestion with each one.
    common colours. Avoid printed and stickered parts unless the user asks for one.
 3. Declare the build order as you go: `m.add_step()` starts a new step. Make each step one area (the base, a
    wall, the left logo symbol, the sofa). Kitsmith splits any step with more than 6 new parts into small steps for
-   the manual, lowest layer first. Group steps into bags in `kit.toml` (`bags = [0, 4]` means bag 1 starts at
-   your step 1, bag 2 at your step 5); bags count your own steps, not the manual's.
+   the manual, lowest layer first. Only if the user asked for bags (interview question 6), group steps into bags
+   in `kit.toml` (`bags = [0, 4]` means bag 1 starts at your step 1, bag 2 at your step 5); bags count your own
+   steps, not the manual's.
 4. Build minifigs with `bl.minifig(...)`; Kitsmith turns them into the assembled parts stores sell (legs
    with hips, torso with arms and hands). Stores sell torsos assembled only in some arm + hand colours:
    `kitsmith torsos` lists them. `arm_color` defaults to the torso colour, so a red torso gets red arms

@@ -40,7 +40,7 @@ def pdf_pages(path):
 def test_manual_page_count(manual):
     scene, _, m = manual
     steps = len(scene.model.steps)
-    assert m.pages == 1 + 1 + 1 + 1 + steps + 1  # cover, by store, by bag, labels, steps, final
+    assert m.pages == 1 + 1 + 1 + steps + 1  # cover, by store, count sheet, steps, final (one bag: no labels)
     assert pdf_pages(m.print_pdf) >= m.pages  # long sorting sheets may run onto extra pages
     assert pdf_pages(m.reading_pdf) >= m.pages
 
@@ -95,12 +95,14 @@ def test_cover_says_plan_not_order(manual):
     assert "follows the plan, not a checked order" in m.html.read_text(encoding="utf-8")
 
 
-def test_bag_sheet_and_labels(manual):
+def test_one_bag_kit_has_no_bag_labels(manual):
+    """The bench is one bag: no labels page, no "Bag 1" on the step pages; the count sheet stays."""
     scene, lines, m = manual
     html = m.html.read_text(encoding="utf-8")
-    bags = html.split('class="page sorting bags"', 1)[1].split('class="page', 1)[0]
-    assert "Bag 1" in bags
-    assert html.count('class="label"') == 1  # the bench is one bag
+    assert 'class="page sorting bags"' in html
+    assert 'class="label"' not in html
+    assert "Count sheet" in html and "into its bag" not in html
+    assert "Bag 1" not in "".join(html.split('class="page step"')[1:])
 
 
 def test_bag_parts_split_by_kit_bags(bench_dir):
@@ -127,7 +129,7 @@ def test_minifig_page(tmp_path):
     res = build_manual(m, KitConfig(name="Fig"), lines, plan, tmp_path / "manual", LIB, banner="Checked")
     html = res.html.read_text(encoding="utf-8")
     assert "Build the minifigure" in html and "Checked" in html
-    assert res.pages == 4 + 1 + 2 + 1  # cover, store, bag, labels + figure + 2 steps + final
+    assert res.pages == 3 + 1 + 2 + 1  # cover, store, count sheet + figure + 2 steps + final (one bag)
     figure = html[html.index("Build the minifigure"):]
     figure = figure[:figure.index('class="page')]
     assert "hips and legs assembled" in figure and "Minifig Hips" not in figure  # as the stores sell it
@@ -168,7 +170,7 @@ def test_logo_manual_has_small_steps(tmp_path):
     lines, _ = bom(m)
     fake = FakeBrickOwl([offer(x, "S", 99, 1.0) for x in lines])
     plan = pick_stores(lines, stock(lines, fake, "IL"), home="IL")
-    res = build_manual(m, KitConfig(name="Logo", bags=(0, 2)), lines, plan, tmp_path / "man", LIB)
+    res = build_manual(m, KitConfig(name="Logo", bags=(0, 2), size_labels=True), lines, plan, tmp_path / "man", LIB)
     split, _ = split_steps(m, (0, 2))
     html = res.html.read_text(encoding="utf-8")
     assert html.count('class="page step"') == len(split.steps) >= 7
@@ -182,3 +184,17 @@ def test_logo_manual_has_small_steps(tmp_path):
 
     w, h = Image.open(tmp_path / "man" / "images" / "step-003.png").size
     assert w / h > 1100 / 880 + 0.2  # cropped to the long, low model, not the 1100 x 880 frame
+
+
+def test_size_labels_only_when_asked(manual):
+    _, _, m = manual
+    assert "class='size'" not in m.html.read_text(encoding="utf-8")  # the bench kit.toml doesn't ask for them
+
+
+def test_kit_reads_size_labels(tmp_path):
+    from kitsmith.scene import KitConfig
+
+    (tmp_path / "kit.toml").write_text('name = "X"\nsize_labels = true\n', encoding="utf-8")
+    assert KitConfig.read(tmp_path / "kit.toml").size_labels is True
+    (tmp_path / "kit.toml").write_text('name = "X"\n', encoding="utf-8")
+    assert KitConfig.read(tmp_path / "kit.toml").size_labels is False

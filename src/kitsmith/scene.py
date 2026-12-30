@@ -27,6 +27,7 @@ class KitConfig:
     excluded_stores: frozenset[str] = field(default_factory=frozenset)
     shipping: float = 25.0  # flat per-store shipping estimate, in the store currency
     abroad: bool = False  # also use stores outside `country` (third on the "can't be bought" ladder)
+    size_labels: bool = False  # "2 x 4" under each part in a step's parts strip, only if the user asks for it
 
     @classmethod
     def read(cls, path: Path) -> KitConfig:
@@ -40,6 +41,7 @@ class KitConfig:
             excluded_stores=frozenset(str(s) for s in data.get("excluded_stores", [])),
             shipping=float(data.get("shipping", 25.0)),
             abroad=bool(data.get("abroad", False)),
+            size_labels=bool(data.get("size_labels", False)),
         )
 
 

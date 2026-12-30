@@ -17,7 +17,7 @@ from typing import Any
 import bricklayer as bl
 
 from ..bom import BomLine, bom, color_code, part_name
-from ..render import DEFAULT_VIEWS, Renderer, content_box, crop, draw_pointer, outline_boxes
+from ..render import DEFAULT_VIEWS, Renderer, content_box, crop, draw_pointer, outline_boxes, pointer_targets
 from ..scene import KitConfig
 from ..stores import StorePlan
 from ..swaps import colour_name
@@ -160,11 +160,14 @@ def build_manual(model: bl.LegoBuild, kit: KitConfig, lines: list[BomLine], plan
         steps = []
         for i in range(len(model.steps)):
             res = r.render_step(i, DEFAULT_VIEWS[0], img_dir / f"step-{i + 1:03d}.png", fit=True)
+            aim = []
             for k in res.new_parts:
                 if k in res.covered and k in res.boxes:
                     outline_boxes(res.png, [res.boxes[k]])
                 elif k in res.points:
-                    draw_pointer(res.png, res.points[k])
+                    aim.append(res.points[k])
+            for at in pointer_targets(aim):  # one pointer per group of new parts, not one per part
+                draw_pointer(res.png, at)
             steps.append(res)
         # zoom in: each step is framed on the parts built so far (fit=True above), then cropped to what is drawn,
         # pointers included, so the page shows the model, not the empty background around it
@@ -202,21 +205,26 @@ def build_manual(model: bl.LegoBuild, kit: KitConfig, lines: list[BomLine], plan
 
     rows = []
     for b, c in sorted(bag_parts(model, bags).items()):
-        rows.append(f"<h2>Bag {b}</h2>{HEAD}")
+        rows.append(f"<h2>Bag {b}</h2>{HEAD}" if n_bags > 1 else HEAD)
         rows += [_row(pics(shown.get(pid, pid), col), q, pid, col, names.get((pid, col)) or part_name(pid))
                  for (pid, col), q in sorted(c.items())]
         rows.append("</table>")
-    pages.append('<div class="page sorting bags"><h2>Sorting sheet by bag: count each part into its bag. '
+    head = ("Sorting sheet by bag: count each part into its bag." if n_bags > 1 else "Count sheet: count each part.")
+    pages.append(f'<div class="page sorting bags"><h2>{head} '
                  "Anything short? Tell Kitsmith it is missing.</h2>" + "".join(rows) + "</div>")
 
-    labels = "".join(f'<div class="label"><div class="big">{b}</div><div>{title}: bag {b} of {n_bags}</div></div>'
-                     for b in range(1, n_bags + 1))
-    pages.append(f'<div class="page bag-labels"><h2>Bag labels: cut out and stick on</h2>'
-                 f'<div class="labels">{labels}</div></div>')
+    if n_bags > 1:  # a one-bag kit needs no labels (the user is asked whether to split into bags)
+        labels = "".join(f'<div class="label"><div class="big">{b}</div><div>{title}: bag {b} of {n_bags}</div></div>'
+                         for b in range(1, n_bags + 1))
+        pages.append(f'<div class="page bag-labels"><h2>Bag labels: cut out and stick on</h2>'
+                     f'<div class="labels">{labels}</div></div>')
 
     fig_step = {i: next(k for k, s in enumerate(model.steps) if any(q is p for q in s))
                 for i, p in enumerate(model.placements) if i in figs}
     parts_by_step = step_parts(model)
+    def bag_tag(i: int) -> str:
+        return f'<div class="bag">Bag {bag_of(i, bags)}</div>' if n_bags > 1 else ""
+
     for i, res in enumerate(steps):
         for fi, s in fig_step.items():
             if s == i:
@@ -226,11 +234,12 @@ def build_manual(model: bl.LegoBuild, kit: KitConfig, lines: list[BomLine], plan
                                 f"{x.qty}x {html.escape(x.name)}</div>" for x in flines)
                 pages.append(f'<div class="page figure"><h2>Build the minifigure</h2><div class="parts">{plist}</div>'
                              f'<img src="{_img(figs[fi])}"></div>')
-        plist = "".join(f"<div class='p'>{pics(shown.get(pid, pid), col)}{q}x{_size(names.get((pid, col)) or pid)}"
-                        "</div>" for (pid, col), q in sorted(parts_by_step[i].items()))
+        size = (lambda pid, col: _size(names.get((pid, col)) or pid)) if kit.size_labels else (lambda pid, col: "")
+        plist = "".join(f"<div class='p'>{pics(shown.get(pid, pid), col)}{q}x{size(pid, col)}</div>"
+                        for (pid, col), q in sorted(parts_by_step[i].items()))
         hint = "<div class='bag'>Dashed outline: the part goes behind what you see.</div>" if res.covered else ""
         pages.append(f'<div class="page step"><div><div class="num">{i + 1}</div>'
-                     f'<div class="bag">Bag {bag_of(i, bags)}</div><div class="parts">{plist}</div>{hint}</div>'
+                     f'{bag_tag(i)}<div class="parts">{plist}</div>{hint}</div>'
                      f'<div class="shot"><img src="{_img(res.png)}"></div></div>')
 
     pages.append(f'<div class="page final"><h1>Done!</h1><img src="{_img(hero.png)}">'

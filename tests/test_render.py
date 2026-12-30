@@ -185,3 +185,26 @@ def test_step_fit_zooms_in_on_what_is_built(tmp_path):
 
     assert width(first) > width(last) * 1.1
     assert width(same) == pytest.approx(width(whole), rel=0.01)  # without fit: framed for the whole model
+
+
+def test_one_pointer_for_parts_that_sit_together():
+    from kitsmith.render.overlay import pointer_targets
+
+    row = [(100 + 30 * i, 200 + 5 * i) for i in range(6)]  # six neighbouring bricks
+    assert len(pointer_targets(row)) == 1
+
+
+def test_far_apart_parts_keep_their_own_pointer():
+    from kitsmith.render.overlay import pointer_targets
+
+    pts = [(100, 100), (120, 110), (900, 600)]
+    got = pointer_targets(pts)
+    assert len(got) == 2 and (900, 600) in got
+    assert pointer_targets([]) == []
+
+
+def test_pointer_sits_on_a_real_part_of_the_group():
+    from kitsmith.render.overlay import pointer_targets
+
+    pts = [(0, 0), (40, 0), (80, 0)]
+    assert pointer_targets(pts) == [(40, 0)]  # the part nearest the middle, never empty space
