@@ -24,11 +24,37 @@ TAG = re.compile(r"kitsmith:(?P<id>[^:]+):(?P<colour>-?\d+)")
 
 
 @dataclass
+class CartButton:
+    """One store's add-to-cart form: POST `data` (lot ids + quantities) to `action`."""
+    store: str
+    action: str
+    data: str
+    parts: int
+    cost: float
+    currency: str
+
+
+@dataclass
 class CartFiles:
     dir: Path
     store_files: dict[str, Path] = field(default_factory=dict)  # store id -> XML
     buy_elsewhere: Path | None = None
     page: Path | None = None  # carts.html: one add-to-cart button per store
+    buttons: list[CartButton] = field(default_factory=list)
+    fallback: list[str] = field(default_factory=list)  # store names without a button (wanted list instead)
+    lots: dict[str, list] = field(default_factory=dict)  # lot id -> [ldraw id, colour], for count_buttons
+
+
+def button_form(b: CartButton) -> str:
+    return (f'<form method="post" action="{html.escape(b.action)}" target="_blank"><input type="hidden" name="data" '
+            f'value="{html.escape(b.data)}"><button>Add {b.parts} parts to my {html.escape(b.store)} cart'
+            f"</button></form>")
+
+
+def buttons_html(files: CartFiles) -> str:
+    """Every store's form plus the lot map `count_buttons` reads: the same on carts.html and the kit page."""
+    return ("".join(button_form(b) for b in files.buttons)
+            + f'<script type="application/json" id="kitsmith-lots">{json.dumps(files.lots)}</script>')
 
 
 @dataclass
@@ -92,25 +118,26 @@ def write_carts(plan: StorePlan, client: BrickOwlClient, out: Path) -> CartFiles
 
 def _write_page(plan: StorePlan, files: CartFiles, in_xml: dict[str, list], path: Path) -> Path:
     """One button per store; a store whose lots lack a lot id or store address points at its wanted list."""
-    buttons, fallback, keys = [], [], {}
+    fallback = []
     for store in plan.stores:
         lots = in_xml.get(store, [])
         if not lots:
             continue
-        name = html.escape(plan.store_name(store))
+        name = plan.store_name(store)
         if all(lot.offer.lot_id and lot.offer.store_url for lot in lots):
             qty: Counter[str] = Counter()
             for lot in lots:
                 qty[lot.offer.lot_id] += lot.qty
-                keys[lot.offer.lot_id] = [lot.line.ldraw_id, lot.line.ldraw_color]
+                files.lots[lot.offer.lot_id] = [lot.line.ldraw_id, lot.line.ldraw_color]
             data = json.dumps({"items": [{"lot_id": k, "qty": str(q)} for k, q in sorted(qty.items())]})
-            action = html.escape(lots[0].offer.store_url.rstrip("/") + "/addtocart")
-            buttons.append(f'<form method="post" action="{action}" target="_blank"><input type="hidden" name="data" '
-                           f'value="{html.escape(data)}"><button>Add {sum(qty.values())} parts to my {name} cart'
-                           f"</button></form>")
+            files.buttons.append(CartButton(name, lots[0].offer.store_url.rstrip("/") + "/addtocart", data,
+                                            sum(qty.values()), sum(lot.qty * lot.offer.price for lot in lots),
+                                            lots[0].offer.currency))
         else:
-            fallback.append(f"<li>{name}: import <code>{files.store_files[store].name}</code> into a Brick Owl "
-                            f"wishlist, then buy it from {name} (the user guide shows the clicks).</li>")
+            files.fallback.append(name)
+            fallback.append(f"<li>{html.escape(name)}: import <code>{files.store_files[store].name}</code> into a "
+                            f"Brick Owl wishlist, then buy it from {html.escape(name)} (the user guide shows the "
+                            f"clicks).</li>")
     extra = ""
     if fallback:
         extra += "<h2>Stores without a button</h2><ul>" + "".join(fallback) + "</ul>"
@@ -122,8 +149,7 @@ def _write_page(plan: StorePlan, files: CartFiles, in_xml: dict[str, list], path
             "button{font-size:17px;padding:12px 18px;margin:6px 0;border-radius:8px;border:1px solid #c90;"
             "background:#ffd54a;cursor:pointer}</style></head><body><h1>Your carts</h1>"
             "<p>Log in to Brick Owl first. Then press each button: it opens that store's cart in a new tab with "
-            "the parts already in it.</p>" + "".join(buttons) + extra
-            + f'<script type="application/json" id="kitsmith-lots">{json.dumps(keys)}</script></body></html>')
+            "the parts already in it.</p>" + buttons_html(files) + extra + "</body></html>")
     path.write_text(page, encoding="utf-8")
     return path
 

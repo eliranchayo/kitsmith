@@ -11,6 +11,7 @@ from pathlib import Path
 from .bom import BomLine, bom, read_bom_csv, write_bom_csv
 from .brickowl.client import BrickOwlClient
 from .carts import CartCheck, check_carts, write_carts
+from .companion import write_kit_page
 from .gate import check, write_model
 from .ldraw_lib import find_ldraw_library
 from .manual import ManualResult, build_manual
@@ -129,6 +130,13 @@ def build(scene: Scene, client: BrickOwlClient, *, country: str | None = None, m
         r.render_views(DEFAULT_VIEWS, out / "renders")
     res.manual = build_manual(model, kit, lines, plan, out / "manual", lib)  # type: ignore[arg-type]
     log(f"Manual: {res.manual.print_pdf} ({res.manual.pages} pages) and {res.manual.reading_pdf}")
+    downloads = {"Manual to print (A4)": res.manual.print_pdf, "Manual to read on screen": res.manual.reading_pdf,
+                 "Parts list (CSV)": out / "bom.csv"}
+    page = write_kit_page(out / "kit.html", name=kit.name, manual=res.manual, lib=lib, carts=files,  # type: ignore[arg-type]
+                          notices=res.notices, downloads=downloads)
+    write_kit_page(out / "showcase" / "kit.html", name=kit.name, manual=res.manual, lib=lib, carts=None,  # type: ignore[arg-type]
+                   notices=[], downloads=downloads, showcase=True)
+    log(f"Kit page: open {page} (the model to turn, the steps, one cart button per store)")
     write_notices(res.notices, out / "notices.md", "Notices: automatic swaps and risks")
     (out / "summary.md").write_text("# Build summary\n\n```\n" + "\n".join(res.log) + "\n```\n", encoding="utf-8")
     return res

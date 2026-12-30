@@ -30,6 +30,10 @@ def test_bench_end_to_end_offline(tmp_path, capsys):
     text = capsys.readouterr().out
     assert "Cart check: OK" in text
     assert "Example Store A" in (out / "summary.md").read_text(encoding="utf-8")
+    assert (out / "kit.html").exists() and "kit.html" in text  # the kit page, pointed to first
+    assert "Buy the parts" in (out / "kit.html").read_text(encoding="utf-8")  # offline stock: wanted-list fallback
+    show = out / "showcase" / "kit.html"
+    assert show.exists() and "addtocart" not in show.read_text(encoding="utf-8")
 
 
 def test_visible_swap_stops_with_question(tmp_path, capsys):

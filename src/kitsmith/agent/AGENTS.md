@@ -109,13 +109,16 @@ Store picking: the default is the fewest stores (`mode = "fewest"`), with the pr
 When it is done, tell the user plainly:
 
 - how many stores, the parts total, and the shipping estimate (from the log),
-- that every part is in a cart (the log says "Cart check: OK"), and to open `out/carts/carts.html` and press
-  one button per store,
+- to open `out/kit.html` (give the full path): the kit page has the model to turn, every step with its parts,
+  and one cart button per store (the log says "Cart check: OK" when every part is in a cart),
 - any used parts (listed in `out/notices.md`), so they are not a surprise,
 - what is in `out/notices.md` (automatic swaps and risks), in a sentence or two,
-- where the manual is: `out/manual/manual-print-A4.pdf` (print) and `manual-reading.pdf` (screen).
+- where the manual is: `out/manual/manual-print-A4.pdf` (print) and `manual-reading.pdf` (screen); the kit page
+  links both.
 
-How to use the carts: open `out/carts/carts.html` in the browser, log in to Brick Owl, and press each button:
+`out/showcase/kit.html` is the same page without carts, to share or put online (its folder holds the PDF too).
+
+How to use the carts: open `out/kit.html` (or `out/carts/carts.html`, the same buttons) in the browser, log in to Brick Owl, and press each button:
 it opens that store's cart in a new tab with the parts already in it. Then check out at each store. If a store
 has no button (the page says so), or a button fails, use the fallback: its `wanted-<store>.xml` is a
 BrickLink-format wanted list to import into a Brick Owl wishlist and buy from that store (`docs/GUIDE.md` has

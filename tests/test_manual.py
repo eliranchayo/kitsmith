@@ -198,3 +198,12 @@ def test_kit_reads_size_labels(tmp_path):
     assert KitConfig.read(tmp_path / "kit.toml").size_labels is True
     (tmp_path / "kit.toml").write_text('name = "X"\n', encoding="utf-8")
     assert KitConfig.read(tmp_path / "kit.toml").size_labels is False
+
+
+def test_manual_keeps_step_data_for_the_kit_page(manual):
+    scene, _, m = manual
+    assert len(m.steps) == len(split_steps(scene.model, (0,))[0].steps)
+    assert sum(p.qty for s in m.steps for p in s) == len(scene.model.flattened_placements)
+    first = m.steps[0][0]
+    assert first.pic.startswith("data:image/png;base64,") and first.name and first.colour
+    assert m.ldr.name == "steps.ldr" and m.ldr.exists() and m.hero.exists()

@@ -3,7 +3,7 @@ import xml.etree.ElementTree as ET
 from helpers import offer
 from kitsmith.bom import BomLine
 from kitsmith.brickowl.fake import FakeBrickOwl
-from kitsmith.carts import check_carts, write_carts
+from kitsmith.carts import buttons_html, check_carts, count_buttons, write_carts
 from kitsmith.stock import stock
 from kitsmith.stores import pick_stores
 
@@ -92,3 +92,18 @@ def test_store_without_lot_ids_falls_back_to_the_wanted_list(tmp_path):
     text = files.page.read_text(encoding="utf-8")
     assert "<form" not in text and "wanted-s1.xml" in text
     assert check_carts([A], files).match
+
+
+def test_buttons_are_kept_as_data_for_the_kit_page(tmp_path):
+    lines = [A, C]
+    offers = [offer(A, "S1", 5, 1.0), offer(C, "S1", 4, 1.0), offer(C, "S2", 4, 0.5)]
+    _, p, files = make(tmp_path, lines, offers)
+    assert {b.store for b in files.buttons} == {p.store_name(s) for s in p.stores}
+    assert sum(b.parts for b in files.buttons) == 8
+    for b in files.buttons:
+        assert b.cost == sum(lot.qty * lot.offer.price for s in p.stores if p.store_name(s) == b.store
+                             for lot in p.store_lots(s))
+        assert b.currency == "ILS" and b.action.endswith("/addtocart")
+    page = tmp_path / "kit.html"
+    page.write_text(buttons_html(files), encoding="utf-8")  # the kit page reuses the same forms
+    assert count_buttons(page) == count_buttons(files.page)

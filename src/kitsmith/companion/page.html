@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{title}}</title>
+<style>
+/* An instruction-booklet page: the model and the step browser on the left, the step's parts, carts and notices on
+   the right. System fonts only, so it looks right offline. */
+:root {
+  --paper: #e6eef5; --sheet: #f7fafc; --ink: #1b2430; --muted: #5b6878; --line: #c9d5e1;
+  --accent: #1f5fbf; --on-accent: #ffffff; --new: #ff8a00;
+  --warn-bg: #fff4d6; --warn-fg: #6b4a00; --stage: #dde7f0;
+  --display: "Arial Black", "Helvetica Neue", Arial, system-ui, sans-serif;
+  --body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "SF Mono", Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root {
+  --paper: #121821; --sheet: #1a222d; --ink: #e6edf4; --muted: #95a3b3; --line: #2c3846;
+  --accent: #7fb0ff; --on-accent: #0d1420; --new: #ffa13d; --warn-bg: #3a2f12; --warn-fg: #f3d68a;
+  --stage: #18202a; color-scheme: dark } }
+* { box-sizing: border-box }
+html { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px) }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.5 var(--body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 32px }
+.wrap { max-width: 1120px; margin: 0 auto; display: grid; gap: 16px }
+h1 { font: 900 1.9rem/1.15 var(--display); margin: 0; text-wrap: balance }
+h2 { font: 700 .78rem var(--body); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 }
+p { margin: 0 }
+.meta, .hint, small { color: var(--muted); font-variant-numeric: tabular-nums }
+main { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 16px; align-items: start }
+@media (max-width: 820px) { main { grid-template-columns: minmax(0, 1fr) } }
+.panel { background: var(--sheet); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: grid;
+  gap: 12px; min-width: 0 }
+.stage { position: relative; aspect-ratio: 4 / 3; max-width: 100%; background: var(--stage); border-radius: 8px;
+  overflow: hidden; touch-action: none; cursor: grab }
+.stage canvas { display: block; width: 100% !important; height: 100% !important }
+.stage .hint { position: absolute; left: 10px; bottom: 8px; font-size: .75rem }
+.stage .loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted) }
+.stepbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap }
+.stepno { font: 900 2.6rem/1 var(--display); color: var(--accent); font-variant-numeric: tabular-nums; min-width: 2ch }
+.nav { margin-left: auto; display: flex; gap: 6px }
+button, .btn { font: 600 .9rem var(--body); border-radius: 8px; cursor: pointer; padding: 8px 14px;
+  border: 1px solid var(--line); background: var(--sheet); color: var(--ink); text-decoration: none;
+  display: inline-block }
+button:disabled { opacity: .4; cursor: default }
+button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+input[type=range] { width: 100%; accent-color: var(--accent) }
+.parts { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px }
+.parts li { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 8px;
+  padding: 4px 10px 4px 4px; font-size: .88rem; background: var(--sheet) }
+.parts img { width: 44px; height: 44px; object-fit: contain; background: #fff; border-radius: 6px }
+.qty { font-family: var(--mono); font-weight: 600; color: var(--new) }
+.newkey { display: inline-block; width: 10px; height: 10px; border: 2px solid var(--new); border-radius: 2px;
+  vertical-align: -1px }
+.store { display: grid; gap: 4px }
+.store form { margin: 0 }
+.store button { background: var(--accent); border-color: var(--accent); color: var(--on-accent); width: 100%;
+  text-align: left; font-size: .95rem; padding: 10px 14px }
+.note { border-radius: 8px; padding: 10px 12px; font-size: .88rem; background: var(--warn-bg); color: var(--warn-fg) }
+.note b { font-weight: 600 }
+.notes { display: grid; gap: 8px }
+.dl { display: flex; flex-wrap: wrap; gap: 8px }
+code { font-family: var(--mono); font-size: .85em }
+footer { font-size: .75rem; color: var(--muted); max-width: 80ch }
+</style>
+<script type="importmap">{{importmap}}</script>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>{{title}}</h1>
+    <div class="meta" id="meta"></div>
+  </header>
+  <main>
+    <section class="panel" aria-label="Build steps">
+      <div class="stage" id="stage"><div class="loading" id="loading">Loading the model...</div>
+        <span class="hint">Drag to turn · scroll to zoom</span></div>
+      <div class="stepbar">
+        <span class="stepno" id="stepNo">1</span>
+        <span class="meta" id="stepOf"></span>
+        <div class="nav">
+          <button id="prev" aria-label="Previous step">&#9664;</button>
+          <button id="next" aria-label="Next step">&#9654;</button>
+        </div>
+      </div>
+      <input type="range" id="scrub" min="1" value="1" aria-label="Step">
+      <h2>Add in this step <span class="newkey" aria-hidden="true"></span></h2>
+      <ul class="parts" id="stepParts"></ul>
+    </section>
+    <aside class="panel" aria-label="Kit">
+      {{side}}
+      <div class="notes" id="notesBlock"><h2>Before you buy</h2><div class="notes" id="notes"></div></div>
+      <h2>Downloads</h2>
+      <div class="dl" id="downloads">{{downloads}}</div>
+    </aside>
+  </main>
+  <footer>{{credits}}</footer>
+</div>
+<script type="application/json" id="kit-data">{{data}}</script>
+<script type="text/plain" id="kit-model">{{model}}</script>
+<script type="text/plain" id="kit-ldconfig">{{ldconfig}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { LDrawLoader } from 'kitsmith/LDrawLoader.js';
+import { LDrawConditionalLineMaterial } from 'kitsmith/LDrawConditionalLineMaterial.js';
+import { RoomEnvironment } from 'kitsmith/RoomEnvironment.js';
+
+const $ = id => document.getElementById(id);
+const kit = JSON.parse($('kit-data').textContent);
+const api = window.kitsmithPage = { ready: false, parts: 0, steps: kit.steps.length, step: 1 };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+$('meta').textContent = `${kit.parts} parts · ${kit.steps.length} steps`;
+$('notes').innerHTML = kit.notices.map(n => `<p class="note"><b>${esc(n.what)}</b> (${esc(n.where)}): ${esc(n.why)}</p>`).join('');
+$('notesBlock').hidden = !kit.notices.length;
+$('scrub').max = kit.steps.length;
+
+// the scene: same light and tone as the manual's pictures
+const stage = $('stage');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.toneMapping = THREE.NeutralToneMapping;
+stage.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(-1, 2, 1.5); scene.add(sun);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 0.6));
+const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -100000, 100000);
+const NEW = new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue('--new').trim() || '#ff8a00');
+const setBg = () => { scene.background = new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue('--stage').trim()); draw(); };
+
+let model = null, parts = [], box = new THREE.Box3(), az = 35, el = 25, zoom = 1, W = 1, H = 1;
+
+function aim() {
+  const c = box.getCenter(new THREE.Vector3());
+  const r = Math.max(box.getSize(new THREE.Vector3()).length(), 1);
+  const a = THREE.MathUtils.degToRad(az), e = THREE.MathUtils.degToRad(el);
+  camera.position.set(c.x + r * Math.sin(a) * Math.cos(e), c.y + r * Math.sin(e), c.z + r * Math.cos(a) * Math.cos(e));
+  camera.lookAt(c);
+  camera.updateMatrixWorld(true);
+  // frame the model's outline as seen from here (as the manual pictures do), not its bounding sphere
+  const inv = camera.matrixWorldInverse, xs = [], ys = [];
+  for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) {
+    const q = new THREE.Vector3(x, y, z).applyMatrix4(inv); xs.push(q.x); ys.push(q.y);
+  }
+  const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+  let hw = (Math.max(...xs) - Math.min(...xs)) / 2 * 1.1 / zoom, hh = (Math.max(...ys) - Math.min(...ys)) / 2 * 1.1 / zoom;
+  if (hw / hh > W / H) hh = hw * H / W; else hw = hh * W / H;
+  Object.assign(camera, { left: cx - hw, right: cx + hw, top: cy + hh, bottom: cy - hh });
+  camera.updateProjectionMatrix();
+}
+function draw() { if (!model) return; aim(); renderer.render(scene, camera); }
+function resize() {
+  const r = stage.getBoundingClientRect(); W = Math.max(r.width, 1); H = Math.max(r.height, 1);
+  renderer.setSize(W, H, false); draw();
+}
+new ResizeObserver(resize).observe(stage);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', setBg);
+
+let drag = null;
+stage.addEventListener('pointerdown', e => { drag = [e.clientX, e.clientY, az, el]; stage.setPointerCapture(e.pointerId); });
+stage.addEventListener('pointermove', e => {
+  if (!drag) return;
+  az = drag[2] - (e.clientX - drag[0]) * 0.4;
+  el = Math.min(85, Math.max(-20, drag[3] + (e.clientY - drag[1]) * 0.4));
+  draw();
+});
+stage.addEventListener('pointerup', () => { drag = null; });
+stage.addEventListener('wheel', e => { e.preventDefault(); zoom = Math.min(6, Math.max(0.5, zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12))); draw(); }, { passive: false });
+
+// the step's new parts get a tint; earlier parts keep their own colours
+function tint(obj, on) {
+  obj.traverse(o => {
+    if (!o.isMesh) return;
+    if (!o.userData.own) o.userData.own = o.material;
+    if (!on) { o.material = o.userData.own; return; }
+    const one = m => { const c = m.clone(); if (c.emissive) { c.emissive = NEW; c.emissiveIntensity = 0.6; } return c; };
+    o.material = Array.isArray(o.userData.own) ? o.userData.own.map(one) : one(o.userData.own);
+  });
+}
+
+function show(n) {
+  const i = Math.max(0, Math.min(kit.steps.length - 1, n - 1));
+  api.step = i + 1;
+  $('stepNo').textContent = i + 1;
+  $('stepOf').textContent = `of ${kit.steps.length}`;
+  $('scrub').value = i + 1;
+  $('prev').disabled = i === 0;
+  $('next').disabled = i === kit.steps.length - 1;
+  $('stepParts').innerHTML = kit.steps[i].map(p => `<li>${p.pic ? `<img src="${p.pic}" alt="">` : ''}` +
+    `<span class="qty">${p.qty}&times;</span>${esc(p.name)}, ${esc(p.colour)}</li>`).join('');
+  parts.forEach((p, k) => {
+    const s = kit.stepOf[k] ?? 0;
+    p.visible = s <= i;
+    tint(p, s === i);
+  });
+  draw();
+}
+api.show = show;
+api.visible = () => parts.filter(p => p.visible).length;
+api.next = () => show(api.step + 1);
+api.prev = () => show(api.step - 1);
+$('prev').onclick = api.prev;
+$('next').onclick = api.next;
+$('scrub').oninput = e => show(+e.target.value);
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowLeft') api.prev();
+  if (e.key === 'ArrowRight') api.next();
+});
+
+async function load() {
+  const loader = new LDrawLoader();
+  loader.setConditionalLineMaterial(LDrawConditionalLineMaterial);
+  const colours = URL.createObjectURL(new Blob([$('kit-ldconfig').textContent], { type: 'text/plain' }));
+  await loader.preloadMaterials(colours);
+  model = await new Promise((ok, bad) => loader.parse($('kit-model').textContent, ok, bad));
+  model.rotation.x = Math.PI; // LDraw y points down
+  scene.add(model);
+  model.updateMatrixWorld(true);
+  parts = model.children.slice();
+  box.setFromObject(model);
+  api.parts = parts.length;
+  $('loading').remove();
+  setBg(); resize(); show(1);
+  api.ready = true;
+}
+load().catch(e => { $('loading').textContent = 'The model could not be loaded: ' + e.message; throw e; });
+</script>
+</body>
+</html>

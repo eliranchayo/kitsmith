@@ -194,8 +194,10 @@ You can also add or leave out stores, or change country, at any point (section 7
 
 ### Using the carts on Brick Owl
 
-Open `out/carts/carts.html` in your browser and log in to Brick Owl. The page has one button per store; each
-opens that store's cart in a new tab with the parts already in it. Check out at each store.
+Open `out/kit.html` in your browser: the kit page. Turn the model, step through the build (the new parts of each
+step are tinted orange, with their pictures below), and buy: log in to Brick Owl, then press one button per store;
+each opens that store's cart in a new tab with the parts already in it. Check out at each store. The same buttons
+are on `out/carts/carts.html`. `out/showcase/kit.html` is the page without carts, to share or put online.
 
 New or used: Kitsmith buys new parts unless you say otherwise. If used ones would be cheaper, it asks once per
 build and shows the difference; your answer goes into `kit.toml` as `condition = "new"` or `"used"`. Parts that

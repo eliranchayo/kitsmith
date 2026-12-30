@@ -9,7 +9,7 @@ import base64
 import html
 import re
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from importlib import resources
 from pathlib import Path
 from typing import Any
@@ -31,12 +31,25 @@ PLAN_BANNER = ("This manual follows the plan, not a checked order. If a part tur
 MINIFIG_PREFIXES = ("3626", "973", "3815", "3816", "3817", "970", "3818", "3819", "3820")
 
 
+@dataclass(frozen=True)
+class StepPart:
+    """One line of a step's parts: picture (data URI, '' if it could not be drawn), count, name, colour name."""
+    pic: str
+    qty: int
+    name: str
+    colour: str
+
+
 @dataclass
 class ManualResult:
     print_pdf: Path
     reading_pdf: Path
     html: Path
     pages: int
+    steps: list[list[StepPart]] = field(default_factory=list)  # the split steps, for the kit page
+    ldr: Path | None = None  # steps.ldr: the model as the manual builds it
+    hero: Path | None = None  # the cropped front picture
+    placement_steps: list[int] = field(default_factory=list)  # step of each top-level placement, in file order
 
 
 def _elements(p: bl.Placement) -> list[bl.Element]:
@@ -95,15 +108,17 @@ class _Pics:
 
     def __init__(self, r: Renderer, d: Path):
         self.r, self.d, self.cache = r, d, {}
+        self.uris: dict[tuple[str, int], str] = {}
 
     def __call__(self, ldraw_id: str, colour: int) -> str:
         key = (ldraw_id, colour)
         if key not in self.cache:
             try:
                 png = self.r.render_part(ldraw_id, colour, self.d / f"{ldraw_id}-{colour}.png")
-                self.cache[key] = f'<img class="thumb" src="{_img(png)}">'
+                self.uris[key] = _img(png)
+                self.cache[key] = f'<img class="thumb" src="{self.uris[key]}">'
             except Exception:
-                self.cache[key] = ""
+                self.uris[key], self.cache[key] = "", ""
         return self.cache[key]
 
 
@@ -264,4 +279,8 @@ def build_manual(model: bl.LegoBuild, kit: KitConfig, lines: list[BomLine], plan
         pg.set_content(doc.replace("{mode}", "reading"), wait_until="load")
         pg.pdf(path=str(reading_pdf), width="297mm", height="210mm", print_background=True, margin=zero)
         b.close()
-    return ManualResult(print_pdf, reading_pdf, html_path, len(pages))
+    data = [[StepPart(pics.uris.get((shown.get(pid, pid), col), ""), q, names.get((pid, col)) or part_name(pid),
+                      colour_name(col)) for (pid, col), q in sorted(c.items())] for c in parts_by_step]
+    step_of = {id(p): k for k, g in enumerate(model.steps) for p in g}
+    return ManualResult(print_pdf, reading_pdf, html_path, len(pages), data, ldr, hero.png,
+                        [step_of.get(id(p), 0) for p in model.placements])

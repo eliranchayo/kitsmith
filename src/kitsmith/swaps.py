@@ -16,6 +16,7 @@ import bricklayer as bl
 
 from .bom import BomLine, bom, color_code, part_name
 from .brickowl.client import BrickOwlClient
+from .fx import home_currency
 from .gate import check, describe
 from .notices import Notice
 from .stock import StockReport
@@ -220,11 +221,13 @@ def condition_question(report: StockReport) -> SwapQuestion:
 def abroad_new_question(report: StockReport) -> SwapQuestion:
     """Only used parts at home for some lots, new ones abroad: ask once whether to buy new from abroad."""
     extra = sum(report.new_abroad.values())
-    cur = next((o.currency for x in report.new_abroad for o in report.offers(x) if o.currency), "")
+    cur = home_currency(report.ship_to)
     n = len(report.new_abroad)
+    cost = (f"about {extra:.2f} {cur} more for the parts" if extra >= 0
+            else f"about {-extra:.2f} {cur} less for the parts, but with a second shipping")
     return SwapQuestion(None, ["used from home", "new from abroad"],
-                        f"No new parts in {report.ship_to} for {n} lot(s). New ones are in stock abroad (about "
-                        f"{extra:.2f} {cur} more for the parts, shipped separately). Use stores abroad for new parts? "
+                        f"No new parts in {report.ship_to} for {n} lot(s). New ones are in stock abroad ({cost}, "
+                        f"shipped separately). Use stores abroad for new parts? "
                         f'Set abroad = true and condition = "new" in kit.toml, or keep the used parts.')
 
 

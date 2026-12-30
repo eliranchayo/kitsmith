@@ -107,3 +107,19 @@ def test_no_new_abroad_question_when_used_was_chosen_or_abroad_is_on():
     anywhere = stock([RED_2X4], FakeBrickOwl(o), "IL", abroad=True, condition="new")
     assert anywhere.new_abroad == {}
     assert {x.condition for x in anywhere.available[RED_2X4]} == {"new"}
+
+
+def test_new_abroad_cost_is_compared_in_the_home_currency():
+    from dataclasses import replace
+
+    away = replace(offer(RED_2X4, "Away", 10, 0.5, country="DE"), currency="EUR")  # 0.5 EUR = 2.0 ILS
+    report = stock([RED_2X4], FakeBrickOwl([offer(RED_2X4, "B", 10, 0.4, condition="used"), away]), "IL")
+    assert report.new_abroad[RED_2X4] == pytest.approx((0.5 * 1.08 / 0.27 - 0.4) * 3)
+
+
+def test_new_abroad_question_says_less_when_new_is_cheaper():
+    from kitsmith.swaps import abroad_new_question
+
+    o = [offer(RED_2X4, "B", 10, 0.9, condition="used"), offer(RED_2X4, "Away", 10, 0.4, country="DE")]
+    q = abroad_new_question(stock([RED_2X4], FakeBrickOwl(o), "IL")).question
+    assert "1.50 ILS less" in q and "-" not in q.split("less")[0][-8:]
