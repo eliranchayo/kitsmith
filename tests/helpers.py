@@ -11,3 +11,20 @@ def offer(line: BomLine, store: str, qty: int, price: float, country: str = "IL"
     assert design and colour, line
     return Offer(boid=f"{design}-{colour}", design=design, color_id=colour, store_id=store.lower(), store_name=store,
                  country=country, price=price, qty=qty, condition="new", currency="ILS")
+
+
+def logo():
+    """A logo-shaped scene: a base plate, one 30-brick step (two layers of 15), then a 2-brick step."""
+    import bricklayer as bl
+
+    m = bl.LegoBuild()
+    m.add(bl.plate(16, 16, bl.Color.GREEN), (0, 0, 0))
+    m.add_step()
+    for z in (bl.PLATE, bl.PLATE + 1):
+        for x in range(5):
+            for y in range(3):
+                m.add(bl.brick(1, 1, 1, bl.Color.RED), (x, y, z))
+    m.add_step()
+    m.add(bl.brick(1, 1, 1, bl.Color.BLUE), (10, 10, bl.PLATE))
+    m.add(bl.brick(1, 1, 1, bl.Color.BLUE), (12, 10, bl.PLATE))
+    return m

@@ -1,0 +1,65 @@
+import bricklayer as bl
+
+from helpers import logo
+from kitsmith.gate import check
+from kitsmith.manual.steps import split_steps
+from kitsmith.scene import load_scene
+
+
+def hanging():
+    """Step 2 holds a brick that only hangs from a cap plate placed above it (sorted later, by height)."""
+    m = bl.LegoBuild()
+    m.add(bl.plate(8, 8, bl.Color.GREEN), (0, 0, 0))
+    for z in range(3):
+        m.add(bl.brick(1, 1, 1, bl.Color.WHITE), (0, 0, bl.PLATE + z))
+    m.add_step()
+    for x in range(5):
+        m.add(bl.brick(1, 1, 1, bl.Color.RED), (x + 1, 6, bl.PLATE))
+    m.add(bl.brick(1, 1, 1, bl.Color.BLUE), (1, 0, bl.PLATE + 2), name="hang")  # 6th by height: floats alone
+    m.add(bl.plate(2, 1, bl.Color.BLUE), (0, 0, bl.PLATE + 3), name="cap")
+    m.add(bl.plate(1, 1, bl.Color.YELLOW), (0, 0, bl.PLATE * 2 + 3))
+    m.add(bl.plate(1, 1, bl.Color.YELLOW), (1, 0, bl.PLATE * 2 + 3))
+    return m
+
+
+def test_big_step_split_into_small_buildable_steps():
+    m = logo()
+    assert check(m).ok
+    s, bags = split_steps(m, (0, 2))
+    assert len(s.steps) >= 1 + 5 + 1
+    assert all(len(g) <= 6 for g in s.steps)
+    assert check(s).ok
+    assert sorted(map(id, s.placements)) == sorted(map(id, m.placements))
+    assert bags == (0, len(s.steps) - 1)
+
+
+def test_lower_layer_first():
+    s, _ = split_steps(logo(), (0,))
+    zs = [p.pose.translation.z for g in s.steps[1:-1] for p in g]
+    assert zs == sorted(zs)
+
+
+def test_small_steps_untouched(bench_dir):
+    m = load_scene(bench_dir).model
+    s, bags = split_steps(m, (0, 2))
+    assert [list(map(id, g)) for g in s.steps] == [list(map(id, g)) for g in m.steps]
+    assert bags == (0, 2)
+
+
+def test_empty_step_kept():
+    m = logo()
+    m.add_step()
+    m.add_step()
+    s, _ = split_steps(m, (0,))
+    assert len(s.steps[-1]) == 0
+    assert len(s.steps) == len(split_steps(logo(), (0,))[0].steps) + 1
+
+
+def test_part_that_cannot_stand_alone_merges():
+    m = hanging()
+    assert check(m).ok
+    s, _ = split_steps(m, (0,))
+    assert check(s).ok
+    step_of = {id(p): k for k, g in enumerate(s.steps) for p in g}
+    assert step_of[id(m.names["hang"])] == step_of[id(m.names["cap"])]
+    assert all(len(g) <= 6 for g in s.steps)
