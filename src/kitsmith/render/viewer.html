@@ -77,6 +77,8 @@ function aim(az, el, fitBox, pad = 1.06) {
   camera.updateProjectionMatrix();
 }
 
+function setSteps(steps) { parts.forEach((p, i) => { p.userData.buildingStep = steps[i]; }); }
+
 function showUpTo(step) {
   for (const p of parts) p.visible = step === null || (p.userData.buildingStep ?? 0) <= step;
 }
@@ -150,7 +152,7 @@ function visiblePixels(views, upToStep = null) {
   return counts;
 }
 
-window.kitsmith = { setSize, setClear, load, render, visiblePixels };
+window.kitsmith = { setSize, setClear, load, setSteps, render, visiblePixels };
 window.kitsmithReady = true;
 </script>
 </body>

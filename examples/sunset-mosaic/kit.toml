@@ -1,0 +1,8 @@
+name = "Sunset mosaic"
+kind = "mosaic"          # the manual shows a colour chart per plate
+country = "IL"      # ship to; stores in this country are used first
+mode = "fewest"         # fewest | cheapest | fastest
+bags = [0]
+abroad = false
+pinned_stores = []
+excluded_stores = []

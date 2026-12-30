@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import json
 import mimetypes
 from dataclasses import dataclass, field
 from importlib import resources
@@ -22,6 +23,7 @@ class View:
 
 
 DEFAULT_VIEWS = [View("front34", -35, 30), View("right34", 55, 30), View("front", 0, 8), View("top", 0, 88)]
+MOSAIC_VIEW = View("mosaic", 0, 62)  # a flat mosaic, from the front and well above, so it reads upright
 
 
 @dataclass
@@ -100,12 +102,18 @@ class Renderer:
             raise KitsmithError("Renderer used outside `with Renderer(...) as r:`")
         return self._page.evaluate(js)
 
-    def load(self, ldr: Path) -> int:
-        """Load a model; returns the number of parts (placements)."""
+    def load(self, ldr: Path, steps: list[int] | None = None) -> int:
+        """Load a model; returns the number of parts (placements). `steps`: the build step of each placement, from
+        the model itself (three.js renumbers the steps after an empty one); None = what the loader reads."""
         self._packed, missing = pack_ldr(Path(ldr), self.lib)
         if missing:
             raise KitsmithError(f"LDraw library lacks: {', '.join(missing)}")
         info = self._eval("kitsmith.load('model.mpd')")
+        if steps is not None:
+            if len(steps) != int(info["parts"]):
+                raise KitsmithError(f"{len(steps)} steps given for {info['parts']} parts")
+            self._eval(f"kitsmith.setSteps({json.dumps([int(s) for s in steps])})")
+            info["steps"] = list(steps)
         self._steps = list(info["steps"])
         return int(info["parts"])
 

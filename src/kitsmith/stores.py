@@ -15,7 +15,7 @@ from .bom import BomLine
 from .brickowl.client import Offer
 from .fx import RATES_DATE, home_currency, to_home
 from .notices import Notice
-from .stock import StockReport
+from .stock import StockReport, offer_currency
 
 
 @dataclass(frozen=True)
@@ -166,9 +166,10 @@ def _in_home_currency(report: StockReport, cur: str) -> tuple[StockReport, list[
     def conv(offers: list[Offer]) -> list[Offer]:
         res = []
         for o in offers:
-            price, minimum = to_home(o.price, o.currency, cur), to_home(o.minimum_order, o.currency, cur)
+            c = offer_currency(o)
+            price, minimum = to_home(o.price, c, cur), to_home(o.minimum_order, c, cur)
             if price is None or minimum is None:
-                unknown.add(o.currency)
+                unknown.add(c or "unknown")
                 continue
             res.append(Offer(**{**o.__dict__, "price": price, "minimum_order": minimum, "currency": cur}))
         return res
@@ -183,7 +184,7 @@ def _in_home_currency(report: StockReport, cur: str) -> tuple[StockReport, list[
 def pick_stores(lines: list[BomLine], report: StockReport, mode: str = "fewest", home: str = "IL",
                 shipping: float = 25.0, pinned: frozenset[str] | set[str] = frozenset()) -> StorePlan:
     cur = home_currency(home)
-    foreign = {o.store_id for x in lines for o in report.offers(x) if o.currency and o.currency != cur}
+    foreign = {o.store_id for x in lines for o in report.offers(x) if offer_currency(o) and offer_currency(o) != cur}
     report, fx_notes = _in_home_currency(report, cur)
     buyable = [x for x in lines if x in report.available or x in report.partial]
     stores: dict[str, Offer] = {}

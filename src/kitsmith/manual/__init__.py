@@ -18,7 +18,17 @@ import bricklayer as bl
 
 from ..bom import BomLine, bom, color_code, part_name
 from ..brand import font_face, logo_svg
-from ..render import DEFAULT_VIEWS, Renderer, content_box, crop, draw_pointer, outline_boxes, pointer_targets
+from ..mosaic import read_grid
+from ..render import (
+    DEFAULT_VIEWS,
+    MOSAIC_VIEW,
+    Renderer,
+    content_box,
+    crop,
+    draw_pointer,
+    outline_boxes,
+    pointer_targets,
+)
 from ..scene import KitConfig
 from ..stores import StorePlan
 from ..swaps import colour_name
@@ -52,6 +62,9 @@ class ManualResult:
     placement_steps: list[int] = field(default_factory=list)  # step of each top-level placement, in file order
     step_images: list[Path] = field(default_factory=list)  # the step pictures (pointers drawn, cropped)
     step_bags: list[int] = field(default_factory=list)  # bag number of each step
+    pieces: int = 0  # the cover's count: every part on the parts list (what is bought)
+    view: tuple[float, float] = (DEFAULT_VIEWS[0].azimuth, DEFAULT_VIEWS[0].elevation)  # the pictures' angle
+    mosaic: tuple[int, int] | None = None  # a mosaic's studs across and down
 
 
 def _elements(p: bl.Placement) -> list[bl.Element]:
@@ -99,6 +112,13 @@ def _rgb(code: int) -> str:
             r, g, b = (int(x) for x in tuple(v)[:3])
             return f"#{r:02x}{g:02x}{b:02x}"
     return "#cccccc"
+
+
+def _text_on(code: int) -> str:
+    """Dark or light numbers, whichever reads on this tile colour."""
+    h = _rgb(code).lstrip("#")
+    r, g, b = (int(h[i:i + 2], 16) for i in (0, 2, 4))
+    return "#14213a" if 0.299 * r + 0.587 * g + 0.114 * b > 150 else "#ffffff"
 
 
 def _img(path: Path) -> str:
@@ -168,7 +188,10 @@ def build_manual(model: bl.LegoBuild, kit: KitConfig, lines: list[BomLine], plan
     img_dir = out / "images"
     pages: list[str] = []
     title = html.escape(kit.name)
-    model, bags = split_steps(model, tuple(kit.bags) or (0,))
+    mosaic = kit.kind == "mosaic"
+    # a mosaic keeps one step per plate (its page is a colour chart); a model's big steps are split
+    model, bags = (model, tuple(kit.bags) or (0,)) if mosaic else split_steps(model, tuple(kit.bags) or (0,))
+    view = MOSAIC_VIEW if mosaic else DEFAULT_VIEWS[0]
     out.mkdir(parents=True, exist_ok=True)
     ldr = out / "steps.ldr"  # the model as the manual builds it, with the split steps
     ldr.write_text(bl.to_ldraw(model), encoding="utf-8")
@@ -189,13 +212,14 @@ def build_manual(model: bl.LegoBuild, kit: KitConfig, lines: list[BomLine], plan
                 f.write_text(bl.to_ldraw(solo), encoding="utf-8")
                 r.load(f)
                 figs[i] = r.render_views([DEFAULT_VIEWS[2]], img_dir / f"figure-{i}")[0].png
-        r.load(ldr)
-        hero = r.render_views([DEFAULT_VIEWS[0]], img_dir)[0]
+        step_of = {id(p): k for k, g in enumerate(model.steps) for p in g}
+        r.load(ldr, steps=[step_of.get(id(p), 0) for p in model.placements])  # the model's own step numbers
+        hero = r.render_views([view], img_dir)[0]
         steps = []
         for i in range(len(model.steps)):
-            res = r.render_step(i, DEFAULT_VIEWS[0], img_dir / f"step-{i + 1:03d}.png", fit=True)
+            res = r.render_step(i, view, img_dir / f"step-{i + 1:03d}.png", fit=not mosaic)
             aim = []
-            for k in res.new_parts:
+            for k in ([] if mosaic else res.new_parts):  # a mosaic's chart says where each tile goes
                 if k in res.covered and k in res.boxes:
                     outline_boxes(res.png, [res.boxes[k]])
                 elif k in res.points:
@@ -217,9 +241,12 @@ def build_manual(model: bl.LegoBuild, kit: KitConfig, lines: list[BomLine], plan
 
     note = (f'<div class="banner">{html.escape(banner)}</div>' if banner
             else f'<div class="banner warn">{PLAN_BANNER}</div>')
-    chips = "".join(f"<li>{v} {k}</li>" for v, k in ((sum(x.qty for x in lines), "pieces"),
-                                                        (len(model.steps), "steps"),
-                                                        (n_bags, "bag" if n_bags == 1 else "bags")))
+    grid = read_grid(model) if mosaic else []
+    facts = (((sum(x.qty for x in lines), "pieces"), (f"{len(grid[0])} x {len(grid)}", "studs"),
+              (len(model.steps) - 1, "plate" if len(model.steps) == 2 else "plates")) if mosaic else
+             ((sum(x.qty for x in lines), "pieces"), (len(model.steps), "steps"),
+              (n_bags, "bag" if n_bags == 1 else "bags")))
+    chips = "".join(f"<li>{v} {k}</li>" for v, k in facts)
     pages.append(f'<div class="page cover"><div class="band">{logo_svg()}<div><h1>{title}</h1>'
                  f'<ul class="chips">{chips}</ul></div></div><div class="table hero"><img src="{_img(hero.png)}"></div>'
                  "</div>")
@@ -294,14 +321,40 @@ def build_manual(model: bl.LegoBuild, kit: KitConfig, lines: list[BomLine], plan
 
     def step_page(group: list[int]) -> str:
         nums = [i + 1 for i in group]
-        label = (f"Step {nums[0]} of {n_steps}" if len(nums) == 1
+        label = ("Lay the plates side by side" if mosaic else f"Step {nums[0]} of {n_steps}" if len(nums) == 1
                  else f"Steps {nums[0]} and {nums[1]} of {n_steps}")
         return (f'<div class="page steps n{len(group)}"><div class="row">{"".join(section(i) for i in group)}</div>'
                 f'<div class="foot"><div class="prog"><span style="width:{100 * nums[-1] / n_steps:.1f}%"></span>'
                 f"</div><span>{label}</span></div></div>")
 
+    keys = {code: n + 1 for n, (code, _) in enumerate(Counter(c for row in grid for c in row).most_common())}
+
+    def chart_page(k: int) -> str:
+        """Plate k (1-based) of the mosaic: a 16 x 16 chart, each square in its tile colour with the colour's
+        number, the plate's place in the whole picture, and the colours it uses."""
+        cols = len(grid[0]) // 16
+        r0, c0 = (k - 1) // cols * 16, (k - 1) % cols * 16
+        cells = [grid[r][c] for r in range(r0, r0 + 16) for c in range(c0, c0 + 16)]
+        squares = "".join(f'<span style="background:{_rgb(c)};color:{_text_on(c)}">{keys[c]}</span>' for c in cells)
+        plates = len(model.steps) - 1
+        mini = "".join(f'<i class="{"on" if j + 1 == k else ""}"></i>' for j in range(plates))
+        used = Counter(cells)
+        legend = "".join(f'<li><span class="key" style="background:{_rgb(c)};color:{_text_on(c)}">{keys[c]}</span>'
+                         f"<b>{used[c]}x</b> {html.escape(colour_name(c))}</li>"
+                         for c in sorted(used, key=lambda c: keys[c]))
+        return (f'<div class="page chart"><div class="chart-head"><div class="num">{k}</div><div><h2>Plate {k} of '
+                f'{plates}</h2><p class="lead">Fill it row by row from the top left: one 1 x 1 tile on each stud, '
+                f'in the colour of its square. The top of the chart is the top of the picture.</p></div>'
+                f'<div class="mini" style="grid-template-columns:repeat({cols},1fr)">{mini}</div></div>'
+                f'<div class="grid">{squares}</div><ul class="legend">{legend}</ul>'
+                f'<div class="foot"><div class="prog"><span style="width:{100 * k / plates:.1f}%"></span></div>'
+                f"<span>Plate {k} of {plates}</span></div></div>")
+
+    if mosaic:  # first the plates laid side by side, then one chart a plate
+        pages.append(step_page([0]))
+        pages += [chart_page(k) for k in range(1, n_steps)]
     group: list[int] = []
-    for i in range(n_steps):
+    for i in range(0 if not mosaic else n_steps, n_steps):
         opens = n_bags > 1 and (i == 0 or bag_at[i] != bag_at[i - 1])
         figs_here = [fi for fi, s in fig_step.items() if s == i]
         small = len(parts_by_step[i]) <= PAIR_KINDS
@@ -342,7 +395,7 @@ def build_manual(model: bl.LegoBuild, kit: KitConfig, lines: list[BomLine], plan
         b.close()
     data = [[StepPart(pics.uris.get((shown.get(pid, pid), col), ""), q, names.get((pid, col)) or part_name(pid),
                       colour_name(col)) for (pid, col), q in sorted(c.items())] for c in parts_by_step]
-    step_of = {id(p): k for k, g in enumerate(model.steps) for p in g}
     return ManualResult(print_pdf, reading_pdf, html_path, len(pages), data, ldr, hero.png,
                         [step_of.get(id(p), 0) for p in model.placements], [x.png for x in steps],
-                        [bag_of(i, bags) for i in range(len(model.steps))])
+                        [bag_of(i, bags) for i in range(len(model.steps))], sum(x.qty for x in lines),
+                        (view.azimuth, view.elevation), (len(grid[0]), len(grid)) if mosaic else None)

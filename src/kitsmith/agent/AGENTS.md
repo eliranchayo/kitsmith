@@ -36,6 +36,7 @@ Use the MCP tools when they are connected (`kitsmith mcp`); otherwise run the sa
 | `build_kit` | `kitsmith build <scene>` | Stock, swaps, questions, stores, carts, manual |
 | `order_check` | `kitsmith order-check <scene>` | After checkout: compare the order, rebuild the manual from what was bought |
 | `report_missing` | `kitsmith missing <scene> "3005:Light Bluish Gray:2"` | Parts found short while sorting |
+| `make_mosaic` | `kitsmith mosaic <picture> <folder>` | A flat mosaic from a picture: 1 x 1 tiles on 16 x 16 plates |
 
 Exit codes: 0 done, 1 the gate failed, 2 error, 3 questions for the user, 4 carts don't match the parts list,
 5 parts still missing after the order check.
@@ -48,7 +49,7 @@ kitsmith python -m bricklayer`). It covers parts, placing, stacking, connecting,
 Ask one question at a time, and offer your own suggestion with each one.
 
 1. What should it be: a scene from a film or series, an everyday moment (two people on their sofa), or a portrait
-   of a person?
+   of a person? A flat picture to hang (pixel art, a logo, a simple graphic) is a mosaic: see "Mosaics" below.
 2. A reference: a picture they upload, or a description. Read the picture yourself.
 3. What matters most in it: the one thing someone must recognise at first sight (a red door, a striped scarf,
    the sofa). Design around that.
@@ -134,6 +135,21 @@ the clicks). Any part in `buy-elsewhere.csv` must be bought somewhere else.
 3. While sorting, the sorting sheets double as a count sheet. Whatever turns out short goes back in with
    `report_missing` as `ID:COLOUR:QTY`, with the ID and colour name as the sorting sheet prints them
    (`3005:Light Bluish Gray:2`).
+
+## Mosaics
+
+A mosaic is a picture laid flat in 1 x 1 tiles on 16 x 16 plates, one tile a pixel (like a bead pattern). It suits
+pixel art, logos and bold simple graphics. A photo works only as a rough, poster-like picture: say so before
+making one, and never promise a likeness of a face.
+
+1. Ask: how wide (16, 32, 48 or up to 96 studs; 32 is about 26 cm), and is it pixel art or a photo?
+2. Run `make_mosaic` (or `kitsmith mosaic <picture> <folder> --width 32`). Pixel art and logos: no dither. Photos:
+   `dither`, and maybe more `colours` (default 12).
+3. `render_scene` and show the user the picture in bricks. Too busy? Fewer colours or a smaller width.
+4. `build_kit` as usual. The manual has a colour chart per plate instead of steps; the kit page shows the plates.
+5. The plates are not joined to each other: tell the user to build on a flat table and frame it, or glue it.
+
+Don't edit a mosaic's `scene.py`; make it again from the picture instead.
 
 ## Updating Kitsmith
 

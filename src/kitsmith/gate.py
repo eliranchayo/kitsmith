@@ -9,6 +9,8 @@ from typing import Literal
 import bricklayer as bl
 
 MAX_STUDS = 32  # v1 builds are vignettes: at most 32 x 32 studs
+MOSAIC_MAX_STUDS = 96  # a mosaic (`kitsmith mosaic`) may be bigger: it lies flat
+MOSAIC_PARTS = {"91405", "3070b"}  # 16 x 16 plates and 1 x 1 tiles
 
 ProblemKind = Literal["collision", "floating", "oversize", "disconnected", "step order"]
 
@@ -77,11 +79,23 @@ def _step_order(model: bl.LegoBuild) -> list[str]:
     return sorted(found)
 
 
+def is_mosaic(model: bl.LegoBuild) -> bool:
+    """Only 16 x 16 plates and 1 x 1 tiles: a flat mosaic, which may be up to 96 x 96 studs and whose plates lie
+    side by side unjoined."""
+    ids = {e.ldraw_id for p in model.placements
+           for e in ([p.content] if isinstance(p.content, bl.Element) else [])}
+    return bool(ids) and ids <= MOSAIC_PARTS and "91405" in ids and all(
+        isinstance(p.content, bl.Element) for p in model.placements)
+
+
 def check(model: bl.LegoBuild) -> GateReport:
     """The check gate: collisions, floating parts, the 32 x 32 stud limit, and the step order (every step must be
     buildable with only the parts placed so far). Loose groups are a warning. Unknown parts and colours never get
-    this far: BrickLayer refuses them when they are added."""
+    this far: BrickLayer refuses them when they are added. A mosaic (`is_mosaic`) may be up to 96 x 96 studs, and
+    its plates are not loose groups."""
     r = GateReport()
+    mosaic = is_mosaic(model)
+    limit = MOSAIC_MAX_STUDS if mosaic else MAX_STUDS
     for a, b in model.colliding_placements:
         r.problems.append(Problem("collision", [describe(model, a), describe(model, b)], "parts overlap"))
     floating = model.floating_placements
@@ -95,10 +109,10 @@ def check(model: bl.LegoBuild) -> GateReport:
                                       "nothing to rest on yet: they need a part from a later step"))
     if model.brick_count:
         w, d = model.width, model.depth
-        if w > MAX_STUDS or d > MAX_STUDS:
+        if w > limit or d > limit:
             r.problems.append(Problem("oversize", [f"{w:g} x {d:g} studs"],
-                                      f"build is bigger than {MAX_STUDS} x {MAX_STUDS} studs"))
-    if model.brick_count and not model.is_connected():
+                                      f"build is bigger than {limit} x {limit} studs"))
+    if model.brick_count and not mosaic and not model.is_connected():
         groups = sorted(model.connected_components, key=len)
         r.warnings.append(Problem("disconnected", [f"{len(g)} part(s) starting with {describe(model, g[0])}"
                                                    for g in groups[:-1]], "loose groups not connected to the rest"))

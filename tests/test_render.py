@@ -245,3 +245,24 @@ def test_a_grey_cached_part_picture_is_redrawn_clear(tmp_path):
     with Renderer(LIB, transparent=True) as r:
         png = r.render_part("3001", 4, tmp_path / "3001-4.png")
     assert Image.open(png).getpixel((0, 0))[3] == 0
+
+
+@needs_lib
+def test_steps_come_from_the_model_not_the_loader(tmp_path):
+    """three.js renumbers steps after an empty one (0, 1, 2 for the model's 0, 2, 3): the manual passes its own."""
+    import bricklayer as bl
+
+    m = bl.LegoBuild()
+    m.add(bl.plate(4, 4, bl.Color.GREEN), (0, 0, 0))
+    m.add_step()
+    m.add_step()  # an empty step
+    m.add(bl.brick(1, 1, 1, bl.Color.RED), (0, 0, bl.PLATE))
+    m.add_step()
+    m.add(bl.brick(1, 1, 1, bl.Color.BLUE), (1, 0, bl.PLATE))
+    ldr = tmp_path / "m.ldr"
+    ldr.write_text(bl.to_ldraw(m), encoding="utf-8")
+    with Renderer(LIB) as r:
+        r.load(ldr, steps=[0, 2, 3])
+        assert r.steps == [0, 2, 3]
+        assert r.render_step(3, DEFAULT_VIEWS[0], tmp_path / "s3.png").new_parts == [2]
+        assert r.render_step(1, DEFAULT_VIEWS[0], tmp_path / "s1.png").new_parts == []

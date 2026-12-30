@@ -14,7 +14,7 @@ import bricklayer as bl
 
 from .errors import KitsmithError
 from .gate import GateReport, check, write_model
-from .render import DEFAULT_VIEWS, View
+from .render import DEFAULT_VIEWS, MOSAIC_VIEW, View
 from .scene import Scene
 
 # Printed and stickered variants: BrickLayer ids like 3039p16, 3039pt2, 3626bpr01, 3039d01, 3001pb05.
@@ -61,8 +61,8 @@ def preview(scene: Scene, views: list[str] | None = None) -> Preview:
     from .ldraw_lib import find_ldraw_library
     from .render import Renderer
 
-    by_name = {v.name: v for v in DEFAULT_VIEWS}
-    names = views or [v.name for v in DEFAULT_VIEWS]
+    by_name = {v.name: v for v in [*DEFAULT_VIEWS, MOSAIC_VIEW]}
+    names = views or (["mosaic"] if scene.kit.kind == "mosaic" else [v.name for v in DEFAULT_VIEWS])
     unknown = [n for n in names if n not in by_name]
     if unknown:
         raise KitsmithError(f"Unknown view(s) {', '.join(unknown)}. Views: {', '.join(by_name)}")

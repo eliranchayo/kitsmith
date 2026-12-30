@@ -2,7 +2,8 @@
 red and "smith" in brick white, each with a dark brick outline. The letters are stored as outlines (no font needed).
 
 Usage: uv run --with fonttools python scripts/make_logo.py path/to/Fredoka-Bold.ttf
-The letters come from Fredoka Bold (SIL Open Font License). Also writes docs/brand/logo.png for the README.
+The letters come from Fredoka Bold (SIL Open Font License). Also writes docs/brand/logo.png for the README and
+src/kitsmith/brand/icon.png, the tab icon.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "src" / "kitsmith" / "brand" / "logo.svg"
 ANVIL = ROOT / "docs" / "brand" / "anvil.png"
 PNG = ROOT / "docs" / "brand" / "logo.png"
+ICON = ROOT / "src" / "kitsmith" / "brand" / "icon.png"  # the browser tab icon: the anvil alone, 64 x 64
 RED, WHITE, EDGE = "#ca142e", "#eceef1", "#1b2229"  # taken from the bricks and their outline
 W = 480  # the anvil picture's width in pixels: sharp at header and print size, light enough to inline
 NAME, SIZE, GAP, TRACK = "kitsmith", 0.15, 0.04, 2.0  # letter height and gap as parts of the width
@@ -48,7 +50,22 @@ def anvil_uri() -> tuple[str, int]:
     return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode(), im.height
 
 
+def write_icon() -> None:
+    """The anvil alone, centred on a see-through 64 x 64 square."""
+    im = Image.open(ANVIL).convert("RGBA")
+    box = im.getchannel("A").getbbox()
+    im = im.crop(box) if box else im
+    side = 62
+    k = side / max(im.size)
+    im = im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.LANCZOS)
+    sq = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+    sq.alpha_composite(im, ((64 - im.width) // 2, (64 - im.height) // 2))
+    sq.save(ICON, optimize=True)
+    print(f"wrote {ICON}")
+
+
 def main(font_file: str) -> None:
+    write_icon()
     font = TTFont(font_file)
     upm = font["head"].unitsPerEm
     uri, h = anvil_uri()

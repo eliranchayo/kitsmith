@@ -19,7 +19,7 @@ from collections import Counter
 from importlib import resources
 from pathlib import Path
 
-from ..brand import font_face, logo_svg
+from ..brand import font_face, icon_uri, logo_svg
 from ..carts import CartFiles, button_form
 from ..errors import KitsmithError
 from ..manual import ManualResult
@@ -112,9 +112,12 @@ def _buy(carts: CartFiles, plan: StorePlan | None) -> str:
                      + (f" · shipping about {ship:.0f} {cur}" if ship else "")
                      + f'</p>{button_form(b)}<p class="opened-note">Cart opened. Press again to reopen it.</p>'
                      "</article>")
-    cards += [f'<article class="store fallback"><h3>{html.escape(s)}</h3><p>No button for this store: import its '
-              f"wanted list from the <code>carts</code> folder into a Brick Owl wishlist.</p></article>"
-              for s in carts.fallback]
+    for s in carts.fallback:
+        file = carts.fallback_files.get(s)
+        where = (f"<code>carts/{html.escape(file)}</code>" if file
+                 else "its wanted list from the <code>carts</code> folder")
+        cards.append(f'<article class="store fallback"><h3>{html.escape(s)}</h3><p>No button for this store: import '
+                     f"{where} into a Brick Owl wishlist, then buy it from {html.escape(s)}.</p></article>")
     if carts.buy_elsewhere:
         cards.append('<article class="store fallback"><h3>Not on Brick Owl</h3><p>Some parts can\'t be bought at '
                      "these stores: see <code>carts/buy-elsewhere.csv</code>.</p></article>")
@@ -146,7 +149,7 @@ def write_kit_page(path: Path, *, name: str, manual: ManualResult, lib: Path, ca
             seen[uri] = _clear(base64.b64decode(uri.split(",", 1)[1]))
         return seen.get(uri, "")
 
-    parts = sum(p.qty for s in manual.steps for p in s)
+    parts = manual.pieces or sum(p.qty for s in manual.steps for p in s)  # the same count as the manual cover
     buying = carts is not None and not showcase
     stores = (len(carts.buttons) + len(carts.fallback)) if carts is not None and buying else 0
     data = {
@@ -159,9 +162,12 @@ def write_kit_page(path: Path, *, name: str, manual: ManualResult, lib: Path, ca
         "thumbs": [_clear(f.read_bytes(), 240) for f in manual.step_images]
                   + ([_clear(manual.hero.read_bytes(), 240)] if manual.hero else []),
         "bags": manual.step_bags,
+        "view": {"az": manual.view[0], "el": manual.view[1]},  # the start view: the manual's picture angle
         "notices": [{"what": n.what, "where": n.where, "why": n.why} for n in notices],
         "summary": {
-            "pieces": parts, "steps": len(manual.steps), "bags": max(manual.step_bags or [1]), "stores": stores,
+            "pieces": parts, "steps": len(manual.steps),
+            **({"studs": f"{manual.mosaic[0]} x {manual.mosaic[1]}", "plates": len(manual.steps) - 1}
+               if manual.mosaic else {}), "bags": max(manual.step_bags or [1]), "stores": stores,
             "partsTotal": round(plan.parts_total, 2) if plan and stores else 0,
             "shipping": round(plan.shipping * len(plan.stores), 2) if plan and stores else 0,
             "total": plan.total if plan and stores else 0, "currency": plan.currency if plan else "",
@@ -173,6 +179,7 @@ def write_kit_page(path: Path, *, name: str, manual: ManualResult, lib: Path, ca
         "font": font_face(),
         "importmap": _import_map(),
         "logo": logo_svg(),
+        "icon": icon_uri(),
         "cta": (f'<a class="cta" href="{REPO}" target="_blank" rel="noopener">Make your own kit</a>'
                 if showcase else ""),
         "buy": _buy(carts, plan) if buying and carts is not None else "",

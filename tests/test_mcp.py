@@ -34,7 +34,7 @@ def test_tools_listed_and_key_never_shown(monkeypatch):
     monkeypatch.setenv("KITSMITH_BRICKOWL_KEY", "sekret-key-123")
     names, (st, ps) = _session_call([("status", {}), ("part_search", {"terms": "slope 2 x 2", "limit": 5})])
     assert {"status", "check_scene", "render_scene", "part_search", "build_kit", "order_check",
-            "report_missing"} <= names
+            "report_missing", "make_mosaic"} <= names
     text = "".join(c.text for c in st.content if c.type == "text")
     assert "sekret-key-123" not in text and "saved" in text
     ids = [p["ldraw_id"] for p in _json(ps)["parts"]]

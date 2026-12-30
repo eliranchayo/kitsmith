@@ -36,10 +36,15 @@ def _allowed(o: Offer, excluded: set[str]) -> bool:
     return o.store_id.lower() not in ex and o.store_name.lower() not in ex
 
 
+def offer_currency(o: Offer) -> str:
+    """The offer's currency; a lot without one is taken to be in its store country's currency."""
+    return o.currency or (home_currency(o.country) if o.country else "")
+
+
 def _fill_cost(offers: list[Offer], qty: int, home: str | None = None) -> float | None:
     """Cheapest cost of `qty` parts from `offers`, or None when they don't have enough. With `home`, prices are
     compared in that currency (offers with an unknown rate are left out)."""
-    priced = [(o, o.price if home is None else to_home(o.price, o.currency, home)) for o in offers]
+    priced = [(o, o.price if home is None else to_home(o.price, offer_currency(o), home)) for o in offers]
     cost, need = 0.0, qty
     for o, price in sorted(((o, p) for o, p in priced if p is not None), key=lambda x: x[1]):
         take = min(need, o.qty)

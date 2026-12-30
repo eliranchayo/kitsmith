@@ -29,6 +29,7 @@ class KitConfig:
     abroad: bool = False  # also use stores outside `country` (third on the "can't be bought" ladder)
     size_labels: bool = False  # "2 x 4" under each part in a step's parts strip, only if the user asks for it
     condition: str | None = None  # "new" or "used" once the user chose; None = not asked yet (new is used)
+    kind: str = "model"  # "model", or "mosaic" (made by `kitsmith mosaic`: the manual shows a chart per plate)
 
     @classmethod
     def read(cls, path: Path) -> KitConfig:
@@ -44,7 +45,15 @@ class KitConfig:
             abroad=bool(data.get("abroad", False)),
             size_labels=bool(data.get("size_labels", False)),
             condition=_condition(data.get("condition")),
+            kind=_kind(data.get("kind", "model")),
         )
+
+
+def _kind(value: object) -> str:
+    v = str(value).strip().lower()
+    if v not in ("model", "mosaic"):
+        raise KitsmithError(f'kit.toml: kind must be "model" or "mosaic", not {value!r}')
+    return v
 
 
 def _condition(value: object) -> str | None:

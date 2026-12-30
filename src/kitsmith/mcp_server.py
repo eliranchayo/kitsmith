@@ -24,7 +24,8 @@ Read AGENTS.md (or the kitsmith skill) for the full workflow. In short:
 2. Interview the user, write scene.py with bricklayer, use part_search for common parts.
 3. render_scene after every change and show the images; iterate until the user likes the look.
 4. build_kit. Exit 3 = questions.md: ask the user each visible change, never decide it for them.
-5. After checkout: order_check, then report_missing for parts found short while sorting."""
+5. After checkout: order_check, then report_missing for parts found short while sorting.
+A flat picture (pixel art, a logo, a simple graphic) is a mosaic: make_mosaic writes its scene, then build_kit."""
 
 server = MCPServer("kitsmith", instructions=INSTRUCTIONS)
 
@@ -94,6 +95,29 @@ async def render_scene(scene_dir: str, views: list[str] | None = None) -> list[A
         if not pv.gate.ok:
             return [pv.gate.text()]
         return [pv.gate.text(), *(Image(path=p) for p in pv.images), "Saved: " + ", ".join(map(str, pv.images))]
+
+    return await _run(go)
+
+
+@server.tool()
+@_guard
+async def make_mosaic(picture: str, folder: str, name: str, width: int = 32, colours: int = 12,
+                      dither: bool = False, country: str = "IL") -> dict:
+    """A flat mosaic from a picture: 1 x 1 tiles on 16 x 16 plates, one tile a pixel, in common tile colours.
+    width: studs across (16, 32, 48, 64, 80 or 96); the height follows the picture in whole plates. colours: at most
+    this many. dither: for photos (spreads the colour error); off for pixel art and logos. Writes a scene folder;
+    then render_scene and build_kit as for any scene (the manual shows a colour chart per plate)."""
+    from .mosaic import write_mosaic_scene
+
+    def go():
+        d = write_mosaic_scene(Path(picture), Path(folder), name=name, width=width, colours=colours, dither=dither,
+                               country=country)
+        import json
+
+        data = json.loads((d / "mosaic.json").read_text(encoding="utf-8"))
+        return {"scene_dir": str(d), "studs": f"{data['width']} x {data['height']}",
+                "plates": data["width"] * data["height"] // 256, "tiles": data["width"] * data["height"],
+                "colours": len(data["colours"])}
 
     return await _run(go)
 

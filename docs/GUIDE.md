@@ -300,6 +300,7 @@ Kitsmith adds it to what was reported before, runs the order check again, and gi
 | `kitsmith setup` | Parts library, headless browser, Brick Owl key |
 | `kitsmith status` | What is set up (never the key) |
 | `kitsmith new <folder>` | A workspace with agent files and a first scene |
+| `kitsmith mosaic <picture> <folder>` | A flat mosaic from a picture (`--width 32`, `--colours 12`, `--dither` for photos) |
 | `kitsmith parts <words>` | Search common parts (`--printed` to include printed ones) |
 | `kitsmith torsos` | Minifig arm + hand colours that stores sell as one assembled torso |
 | `kitsmith check <scene>` | The check gate |

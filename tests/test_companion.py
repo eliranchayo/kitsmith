@@ -164,6 +164,13 @@ def test_header_and_manual_carry_the_logo(kit):
     assert 'class="logo"' in final and 'aria-label="Kitsmith"' in final
 
 
+def test_page_has_the_anvil_as_its_tab_icon(kit):
+    _, _, _, page, show = kit
+    for text in (page.read_text(encoding="utf-8"), show.read_text(encoding="utf-8")):
+        head = text.split("</head>")[0]
+        assert '<link rel="icon" type="image/png" href="data:image/png;base64,' in head
+
+
 def _data(page):
     import json
 
@@ -302,3 +309,63 @@ def test_saved_picture_is_a_still_shot_with_a_footer(kit):
     shot = im.crop((0, 0, 1600, 1200))
     box = Image.eval(shot.convert("L"), lambda v: 255 if v < 150 else 0).getbbox()  # the model's outline
     assert box and ((box[2] - box[0]) > 1600 * 0.6 or (box[3] - box[1]) > 1200 * 0.6)  # a good, tight zoom
+
+
+def test_a_store_without_a_button_names_its_wanted_list_file():
+    from pathlib import Path
+
+    from kitsmith.carts import CartFiles
+    from kitsmith.companion import _buy
+
+    carts = CartFiles(dir=Path("carts"), fallback=["Brick Corner"], fallback_files={"Brick Corner": "brick-corner.xml"})
+    card = _buy(carts, None)
+    assert "Brick Corner" in card and "<code>carts/brick-corner.xml</code>" in card
+
+
+def test_page_piece_count_is_the_cover_count(kit, tmp_path):
+    """The cover counts the parts list (what you buy); the page shows that same number, not a sum over steps."""
+    from dataclasses import replace
+
+    _, manual, _, _, _ = kit
+    assert manual.pieces == 7  # the bench: 7 parts on its cover
+    page = write_kit_page(tmp_path / "kit.html", name="Bench", manual=replace(manual, pieces=99), lib=LIB,
+                          carts=None, notices=[], downloads={})
+    assert _data(page)["summary"]["pieces"] == 99
+
+
+def test_page_works_in_webkit_from_a_file(kit):
+    """Safari's engine (WebKit) opens the page from disk: import map with data: URLs, model drawn, no errors."""
+    from playwright.sync_api import sync_playwright
+
+    _, _, _, page, _ = kit
+    with sync_playwright() as p:
+        try:
+            b = p.webkit.launch()
+        except Exception:
+            pytest.skip("WebKit not installed: uv run playwright install webkit")
+        pg = b.new_page()
+        errors: list[str] = []
+        pg.on("pageerror", lambda e: errors.append(str(e)))
+        pg.goto(page.as_uri())
+        pg.wait_for_function("window.kitsmithPage && window.kitsmithPage.ready", timeout=60_000)
+        parts = pg.evaluate("window.kitsmithPage.parts")
+        b.close()
+    assert errors == [] and parts > 0
+
+
+def test_a_mosaic_page_faces_the_picture_and_counts_studs(tmp_path):
+    from PIL import Image
+
+    from kitsmith.mosaic import write_mosaic_scene
+
+    Image.new("RGB", (16, 16), (201, 26, 9)).save(tmp_path / "red.png")
+    scene = load_scene(write_mosaic_scene(tmp_path / "red.png", tmp_path / "kit", name="Red", width=16))
+    lines, _ = bom(scene.model)
+    fake = FakeBrickOwl([offer(x, "Store One", 300, 0.1) for x in lines])
+    plan = pick_stores(lines, stock(lines, fake, "IL"), home="IL")
+    manual = build_manual(scene.model, scene.kit, lines, plan, scene.out / "manual", LIB)
+    page = write_kit_page(scene.out / "kit.html", name="Red", manual=manual, lib=LIB, carts=None, notices=[],
+                          downloads={})
+    data = _data(page)
+    assert data["view"] == {"az": 0, "el": 62}  # the manual's mosaic view: upright, from well above
+    assert data["summary"]["studs"] == "16 x 16" and data["summary"]["plates"] == 1

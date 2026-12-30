@@ -42,6 +42,7 @@ class CartFiles:
     page: Path | None = None  # carts.html: one add-to-cart button per store
     buttons: list[CartButton] = field(default_factory=list)
     fallback: list[str] = field(default_factory=list)  # store names without a button (wanted list instead)
+    fallback_files: dict[str, str] = field(default_factory=dict)  # store name -> its wanted-list file name
     lots: dict[str, list] = field(default_factory=dict)  # lot id -> [ldraw id, colour], for count_buttons
 
 
@@ -135,6 +136,7 @@ def _write_page(plan: StorePlan, files: CartFiles, in_xml: dict[str, list], path
                                             lots[0].offer.currency))
         else:
             files.fallback.append(name)
+            files.fallback_files[name] = files.store_files[store].name
             fallback.append(f"<li>{html.escape(name)}: import <code>{files.store_files[store].name}</code> into a "
                             f"Brick Owl wishlist, then buy it from {html.escape(name)} (the user guide shows the "
                             f"clicks).</li>")

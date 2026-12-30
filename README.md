@@ -50,14 +50,15 @@ Kitsmith builds with real bricks at a small scale, so it does best with bold, si
 - Small scenes: a reading corner, a bus stop, a desk, a shop front
 - Chunky objects: a bench, a mug, a little house, a car
 - A gift built around one thing people will recognise: a colour, a badge, a shape
+- Flat mosaics from pixel art, logos and bold graphics: 1 x 1 tiles on 16 x 16 plates, with a colour chart per plate
 
 **Not for**
 
 - Faces and portraits. A close-up photo of your family won't become a recognisable likeness: a face needs far more detail than a small kit has. Put people in as minifigures instead.
 - Photo-real detail, smooth curves, or large models with hundreds of pieces
-- Flat photo mosaics (not supported yet)
+- Photo mosaics that look like the photo. A mosaic of a photo comes out as a rough, poster-like picture, not a likeness.
 
-The examples below run from 7 to 49 pieces, which is where Kitsmith is tested most.
+The model examples below run from 7 to 49 pieces, which is where Kitsmith is tested most; the mosaic example has 1,028.
 
 ## How it works
 
@@ -135,6 +136,21 @@ kitsmith build examples/reading-corner --offline-fixtures examples/reading-corne
 |---|---|---|
 | <img src="docs/images/bench-front34.png" alt="Park bench" width="260"> | <img src="docs/images/bus-stop-front34.png" alt="Bus stop" width="260"> | <img src="docs/images/reading-corner-front34.png" alt="Reading corner" width="260"> |
 | 7 pieces, 3 steps | 18 pieces, 6 steps, 2 bags, a minifig | 49 pieces, 8 steps, 3 bags, a seated minifig |
+
+### A mosaic
+
+Give Kitsmith a picture and it lays it out in 1 x 1 tiles on 16 x 16 plates, one tile a pixel, in tile colours that
+stores stock. The manual has a colour chart for each plate instead of steps.
+
+```
+kitsmith mosaic sunset.png my-sunset --width 32
+kitsmith build my-sunset
+```
+
+| [Sunset mosaic](examples/sunset-mosaic/) | One plate's chart |
+|---|---|
+| <img src="docs/images/sunset-mosaic.png" alt="A 32 x 32 sunset mosaic in tiles" width="360"> | <img src="docs/images/sunset-mosaic-chart.png" alt="The colour chart for plate 1 of 4" width="300"> |
+| 32 x 32 studs, 4 plates, 10 colours | Each square has its tile's colour and number |
 
 ## Quick start
 

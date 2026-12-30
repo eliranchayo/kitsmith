@@ -102,6 +102,19 @@ def _new(args) -> int:
     return 0
 
 
+def _mosaic(args) -> int:
+    from .mosaic import write_mosaic_scene
+
+    name = args.name or Path(args.picture).stem.replace("-", " ").replace("_", " ").capitalize()
+    d = write_mosaic_scene(Path(args.picture), Path(args.folder), name=name, width=args.width, colours=args.colours,
+                           dither=args.dither, country=args.country)
+    data = __import__("json").loads((d / "mosaic.json").read_text(encoding="utf-8"))
+    print(f"Wrote {d}: {data['width']} x {data['height']} studs, {len(data['colours'])} colours, "
+          f"{data['width'] * data['height']} tiles on {data['width'] * data['height'] // 256} plates.")
+    print(f"Next: kitsmith build {d}")
+    return 0
+
+
 def _skill(args) -> int:
     from .agent import write_skill
 
@@ -235,6 +248,15 @@ def main(argv: list[str] | None = None) -> int:
     nw.add_argument("--name", default="My kit")
     nw.add_argument("--country", default="IL", help="ship-to country code, e.g. IL, DE, US")
     nw.set_defaults(fn=_new)
+    mo = sub.add_parser("mosaic", help="picture -> a mosaic scene folder (1 x 1 tiles on 16 x 16 plates)")
+    mo.add_argument("picture")
+    mo.add_argument("folder")
+    mo.add_argument("--name", help="kit name (default from the file name)")
+    mo.add_argument("--width", type=int, default=32, choices=[16, 32, 48, 64, 80, 96], help="studs across")
+    mo.add_argument("--colours", type=int, default=12, help="at most this many tile colours (default 12)")
+    mo.add_argument("--dither", action="store_true", help="spread colour errors: for photos, not pixel art")
+    mo.add_argument("--country", default="IL", help="ship-to country code, e.g. IL, DE, US")
+    mo.set_defaults(fn=_mosaic)
     sk = sub.add_parser("skill", help="write kitsmith-skill.zip (SKILL.md) for Claude apps")
     sk.add_argument("--out", default="dist")
     sk.set_defaults(fn=_skill)

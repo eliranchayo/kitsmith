@@ -123,3 +123,11 @@ def test_new_abroad_question_says_less_when_new_is_cheaper():
     o = [offer(RED_2X4, "B", 10, 0.9, condition="used"), offer(RED_2X4, "Away", 10, 0.4, country="DE")]
     q = abroad_new_question(stock([RED_2X4], FakeBrickOwl(o), "IL")).question
     assert "1.50 ILS less" in q and "-" not in q.split("less")[0][-8:]
+
+
+def test_an_offer_without_a_currency_counts_in_its_country_currency():
+    from dataclasses import replace
+
+    away = replace(offer(RED_2X4, "Away", 10, 0.5, country="DE"), currency="")  # no currency: Germany's euro
+    report = stock([RED_2X4], FakeBrickOwl([offer(RED_2X4, "B", 10, 0.4, condition="used"), away]), "IL")
+    assert report.new_abroad[RED_2X4] == pytest.approx((0.5 * 1.08 / 0.27 - 0.4) * 3)

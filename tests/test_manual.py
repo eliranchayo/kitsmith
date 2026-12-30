@@ -286,3 +286,34 @@ def test_cover_band_and_a_finished_page(logo_manual):
     assert 'class="band"' in cover and 'class="chips"' in cover
     final = html.rsplit('class="page final"', 1)[1]
     assert "Done!" in final and "Built with Kitsmith" in final and 'class="studs"' in final
+
+
+@pytest.fixture(scope="module")
+def mosaic_manual(tmp_path_factory):
+    from PIL import Image
+
+    from kitsmith.mosaic import write_mosaic_scene
+
+    d = tmp_path_factory.mktemp("mo")
+    pic = Image.new("RGB", (32, 16), (255, 255, 255))
+    for x in range(16):
+        for y in range(16):
+            pic.putpixel((x, y), (201, 26, 9))  # left half red, right half white
+    pic.save(d / "pic.png")
+    scene = load_scene(write_mosaic_scene(d / "pic.png", d / "kit", name="Flag", width=32))
+    lines, _ = bom(scene.model)
+    fake = FakeBrickOwl([offer(x, "Store One", 600, 0.1) for x in lines])
+    plan = pick_stores(lines, stock(lines, fake, "IL"), home="IL")
+    res = build_manual(scene.model, scene.kit, lines, plan, scene.out / "manual", LIB)
+    return res, res.html.read_text(encoding="utf-8")
+
+
+def test_a_mosaic_gets_one_colour_chart_a_plate(mosaic_manual):
+    res, html = mosaic_manual
+    charts = html.split('class="page chart"')[1:]
+    assert len(charts) == 2  # two 16 x 16 plates
+    first = charts[0].split('class="legend"')[0]
+    assert first.count("<span style=\"background:") == 256 and "Plate 1 of 2" in charts[0]
+    assert html.count('class="page steps ') == 1  # only the "lay the plates" page; no 6-part steps
+    assert "32 x 16 studs" in html and "2 plates" in html
+    assert len(res.step_images) == 3  # the kit page still gets a picture a step
