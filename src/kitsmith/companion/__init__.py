@@ -1,5 +1,6 @@
-"""The kit page: one self-contained HTML file per build (out/kit.html) with the model to turn, the manual's steps
-to browse (new parts tinted), each step's parts, one add-to-cart button per store, the notices and the downloads.
+"""The kit page: one self-contained HTML file per build (out/kit.html). Build tab: the model to turn, the manual's
+steps (new parts drop in, earlier ones fade back), each step's parts, a step strip, the finished build. Buy tab: one
+add-to-cart button per store, the totals, the notices. Parts tab: a checklist for sorting. Light and dark themes.
 Everything is inlined (three.js as data URLs in an import map, the packed model, the part pictures), so it opens
 from disk, offline, with no server and no tokens. `showcase=True` drops the carts and links to Kitsmith instead,
 for a public page (the portfolio).
@@ -9,10 +10,12 @@ from __future__ import annotations
 
 import base64
 import html
+import io
 import json
 import os
 import re
 import shutil
+from collections import Counter
 from importlib import resources
 from pathlib import Path
 
@@ -22,6 +25,7 @@ from ..errors import KitsmithError
 from ..manual import ManualResult
 from ..notices import Notice
 from ..render.pack import pack_ldr
+from ..stores import StorePlan
 
 REPO = "https://github.com/eliranchayo/kitsmith"
 LINKEDIN = "https://www.linkedin.com/in/eliran-chayo"
@@ -72,23 +76,61 @@ def _href(target: Path, page: Path) -> str:
     return Path(os.path.relpath(target, page.parent)).as_posix()
 
 
-def _carts(carts: CartFiles) -> str:
-    rows = [f'<div class="store">{button_form(b)}<small>{b.cost:.2f} {html.escape(b.currency)} · opens Brick Owl '
-            f"in a new tab</small></div>" for b in carts.buttons]
-    rows += [f'<p class="note warn">{html.escape(s)} has no button: import its wanted list from the '
-             f"<code>carts</code> folder into a Brick Owl wishlist.</p>" for s in carts.fallback]
+def _clear(png: bytes, width: int | None = None) -> str:
+    """A PNG data URI with the flat render background made transparent (soft edge), optionally scaled down."""
+    from PIL import Image
+
+    img = Image.open(io.BytesIO(png)).convert("RGBA")
+    if width and img.width > width:
+        img = img.resize((width, round(img.height * width / img.width)), Image.Resampling.LANCZOS)
+    w, h = img.size
+    border = [img.getpixel((x, y)) for x in range(0, w, max(1, w // 40)) for y in (0, h - 1)]
+    bg = Counter(px[:3] for px in border).most_common(1)[0][0]  # type: ignore[index]
+    px = img.load()
+    assert px is not None
+    for y in range(h):
+        for x in range(w):
+            r, g, b, a = px[x, y]  # type: ignore[misc]
+            d = abs(r - bg[0]) + abs(g - bg[1]) + abs(b - bg[2])
+            if d < 40:
+                px[x, y] = (r, g, b, 0 if d < 12 else int(a * (d - 12) / 28))
+    buf = io.BytesIO()
+    img.save(buf, "PNG", optimize=True)
+    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+
+
+def _font_face() -> str:
+    ttf = resources.files("kitsmith.brand").joinpath("Fredoka-Bold-subset.ttf").read_bytes()
+    return ("@font-face{font-family:'Kitsmith Display';font-weight:700;font-display:swap;"
+            f"src:url(data:font/ttf;base64,{base64.b64encode(ttf).decode()}) format('truetype')}}")
+
+
+def _buy(carts: CartFiles, plan: StorePlan | None) -> str:
+    """The Buy tab: one card per store (its add-to-cart form), the stores without a button, the parts elsewhere."""
+    ship = plan.shipping if plan else 0.0
+    cards = []
+    for b in carts.buttons:
+        cur = html.escape(b.currency)
+        cards.append(f'<article class="store" data-store="{html.escape(b.store)}"><div class="store-head">'
+                     f'<h3>{html.escape(b.store)}</h3><span class="done-mark" aria-hidden="true">&#10003;</span></div>'
+                     f'<p class="store-meta"><b>{b.parts}</b> parts · <b>{b.cost:.2f}</b> {cur}'
+                     + (f" · shipping about {ship:.0f} {cur}" if ship else "")
+                     + f'</p>{button_form(b)}<p class="opened-note">Cart opened. Press again to reopen it.</p>'
+                     "</article>")
+    cards += [f'<article class="store fallback"><h3>{html.escape(s)}</h3><p>No button for this store: import its '
+              f"wanted list from the <code>carts</code> folder into a Brick Owl wishlist.</p></article>"
+              for s in carts.fallback]
     if carts.buy_elsewhere:
-        rows.append('<p class="note warn">Some parts are not on Brick Owl: see <code>carts/buy-elsewhere.csv</code>.'
-                    "</p>")
-    return ('<h2>Buy the parts</h2><p class="hint">Log in to Brick Owl first, then press each button.</p>'
-            + "".join(rows) + f'<script type="application/json" id="kitsmith-lots">{_json(carts.lots)}'
-            "</script>")
+        cards.append('<article class="store fallback"><h3>Not on Brick Owl</h3><p>Some parts can\'t be bought at '
+                     "these stores: see <code>carts/buy-elsewhere.csv</code>.</p></article>")
+    return "".join(cards) + f'<script type="application/json" id="kitsmith-lots">{_json(carts.lots)}</script>'
 
 
 def write_kit_page(path: Path, *, name: str, manual: ManualResult, lib: Path, carts: CartFiles | None,
-                   notices: list[Notice], downloads: dict[str, Path], showcase: bool = False) -> Path:
+                   notices: list[Notice], downloads: dict[str, Path], showcase: bool = False,
+                   plan: StorePlan | None = None) -> Path:
     """Write the page to `path`. `downloads`: label -> file; links are relative to the page (a showcase copies the
-    files next to it, so its folder can be hosted as it is)."""
+    files next to it, so its folder can be hosted as it is). `plan` gives the totals on the Buy tab."""
     if manual.ldr is None:
         raise KitsmithError("the manual has no steps.ldr: build the manual first")
     path = Path(path)
@@ -102,26 +144,46 @@ def write_kit_page(path: Path, *, name: str, manual: ManualResult, lib: Path, ca
             shutil.copyfile(f, path.parent / f.name)
             f = path.parent / f.name
         links.append([label, _href(f, path)])
+    seen: dict[str, str] = {}
+
+    def clear(uri: str) -> str:
+        if uri and uri not in seen:
+            seen[uri] = _clear(base64.b64decode(uri.split(",", 1)[1]))
+        return seen.get(uri, "")
+
     parts = sum(p.qty for s in manual.steps for p in s)
+    buying = carts is not None and not showcase
+    stores = (len(carts.buttons) + len(carts.fallback)) if carts is not None and buying else 0
     data = {
-        "name": name, "showcase": showcase, "parts": parts,
+        "name": name, "parts": parts, "showcase": showcase,
         # the step of each part, from Python: three.js counts two `0 STEP` lines in a row (an empty step) as one
         "stepOf": manual.placement_steps,
-        "steps": [[{"pic": p.pic, "qty": p.qty, "name": p.name, "colour": p.colour} for p in s] for s in manual.steps],
+        "steps": [[{"pic": clear(p.pic), "qty": p.qty, "name": p.name, "colour": p.colour} for p in s]
+                  for s in manual.steps],
+        # small step pictures for the step strip, then the finished build
+        "thumbs": [_clear(f.read_bytes(), 240) for f in manual.step_images]
+                  + ([_clear(manual.hero.read_bytes(), 240)] if manual.hero else []),
+        "bags": manual.step_bags,
         "notices": [{"what": n.what, "where": n.where, "why": n.why} for n in notices],
+        "summary": {
+            "pieces": parts, "steps": len(manual.steps), "bags": max(manual.step_bags or [1]), "stores": stores,
+            "partsTotal": round(plan.parts_total, 2) if plan and stores else 0,
+            "shipping": round(plan.shipping * len(plan.stores), 2) if plan and stores else 0,
+            "total": plan.total if plan and stores else 0, "currency": plan.currency if plan else "",
+            "estimate": bool(plan and plan.converted),
+        },
     }
-    side = (f'<h2>Make your own</h2><p>Describe an idea or share a picture with your AI chat. Kitsmith designs the '
-            f"model, checks which parts are in stock, fills the carts and writes the manual.</p>"
-            f'<a class="btn" href="{REPO}" target="_blank" rel="noopener">Get Kitsmith on GitHub</a>'
-            if showcase or carts is None else _carts(carts))
     values = {
         "title": html.escape(name),
+        "font": _font_face(),
         "importmap": _import_map(),
-        "side": side,
-        "downloads": "".join(f'<a class="btn" href="{html.escape(h)}" target="_blank" rel="noopener">'
+        "logo": logo_svg(),
+        "cta": (f'<a class="cta" href="{REPO}" target="_blank" rel="noopener">Make your own kit</a>'
+                if showcase else ""),
+        "buy": _buy(carts, plan) if buying and carts is not None else "",
+        "downloads": "".join(f'<a class="btn ghost" href="{html.escape(h)}" target="_blank" rel="noopener">'
                              f"{html.escape(t)}</a>" for t, h in links),
         "footer": FOOTER,
-        "logo": logo_svg(),
         "data": _json(data),
         "model": _raw(model),
         "ldconfig": _raw((lib / "LDConfig.ldr").read_text(encoding="utf-8", errors="replace")),

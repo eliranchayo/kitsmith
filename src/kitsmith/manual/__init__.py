@@ -50,6 +50,8 @@ class ManualResult:
     ldr: Path | None = None  # steps.ldr: the model as the manual builds it
     hero: Path | None = None  # the cropped front picture
     placement_steps: list[int] = field(default_factory=list)  # step of each top-level placement, in file order
+    step_images: list[Path] = field(default_factory=list)  # the step pictures (pointers drawn, cropped)
+    step_bags: list[int] = field(default_factory=list)  # bag number of each step
 
 
 def _elements(p: bl.Placement) -> list[bl.Element]:
@@ -283,4 +285,5 @@ def build_manual(model: bl.LegoBuild, kit: KitConfig, lines: list[BomLine], plan
                       colour_name(col)) for (pid, col), q in sorted(c.items())] for c in parts_by_step]
     step_of = {id(p): k for k, g in enumerate(model.steps) for p in g}
     return ManualResult(print_pdf, reading_pdf, html_path, len(pages), data, ldr, hero.png,
-                        [step_of.get(id(p), 0) for p in model.placements])
+                        [step_of.get(id(p), 0) for p in model.placements], [x.png for x in steps],
+                        [bag_of(i, bags) for i in range(len(model.steps))])

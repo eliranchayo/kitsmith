@@ -133,7 +133,7 @@ def build(scene: Scene, client: BrickOwlClient, *, country: str | None = None, m
     downloads = {"Manual to print (A4)": res.manual.print_pdf, "Manual to read on screen": res.manual.reading_pdf,
                  "Parts list (CSV)": out / "bom.csv"}
     page = write_kit_page(out / "kit.html", name=kit.name, manual=res.manual, lib=lib, carts=files,  # type: ignore[arg-type]
-                          notices=res.notices, downloads=downloads)
+                          notices=res.notices, downloads=downloads, plan=plan)
     write_kit_page(out / "showcase" / "kit.html", name=kit.name, manual=res.manual, lib=lib, carts=None,  # type: ignore[arg-type]
                    notices=[], downloads=downloads, showcase=True)
     log(f"Kit page: open {page} (the model to turn, the steps, one cart button per store)")

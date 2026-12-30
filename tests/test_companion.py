@@ -35,7 +35,7 @@ def kit(tmp_path_factory):
     notes = [Notice("2 x Brick 1 x 2 in Red", "used parts", "no new ones in stock")]
     downloads = {"Manual (PDF)": manual.print_pdf}
     page = write_kit_page(scene.out / "kit.html", name=scene.kit.name, manual=manual, lib=LIB, carts=carts,
-                          notices=notes, downloads=downloads)
+                          notices=notes, downloads=downloads, plan=plan)
     show = write_kit_page(scene.out / "showcase" / "kit.html", name=scene.kit.name, manual=manual, lib=LIB,
                           carts=None, notices=[], downloads=downloads, showcase=True)
     return scene, manual, carts, page, show
@@ -160,3 +160,65 @@ def test_header_and_manual_carry_the_logo(kit):
         assert 'class="logo"' in header and 'aria-label="Kitsmith"' in header
     final = manual.html.read_text(encoding="utf-8").split('class="page final"')[1]
     assert 'class="logo"' in final and 'aria-label="Kitsmith"' in final
+
+
+def _data(page):
+    import json
+
+    text = page.read_text(encoding="utf-8")
+    return json.loads(text.split('<script type="application/json" id="kit-data">')[1].split("</script>")[0])
+
+
+def test_page_data_for_the_redesign(kit):
+    import base64
+    import io
+
+    from PIL import Image
+
+    _, manual, carts, page, _ = kit
+    d = _data(page)
+    assert len(d["thumbs"]) == len(manual.steps) + 1 and all(x.startswith("data:image/") for x in d["thumbs"])
+    assert d["bags"] == [1] * len(manual.steps)
+    pic = next(p["pic"] for s in d["steps"] for p in s if p["pic"])
+    img = Image.open(io.BytesIO(base64.b64decode(pic.split(",", 1)[1])))
+    assert img.mode == "RGBA" and img.getpixel((0, 0))[3] == 0  # part pictures on a clear background
+    assert d["summary"]["stores"] == len(carts.buttons) and d["summary"]["total"] > 0
+    assert "@font-face" in page.read_text(encoding="utf-8")  # the display face travels with the page
+
+
+def test_tabs_progress_and_parts_checklist(kit):
+    from playwright.sync_api import sync_playwright
+
+    _, manual, _, page, show = kit
+    with sync_playwright() as pw:
+        b = pw.chromium.launch(headless=True)
+        ctx = b.new_context()
+        pg = ctx.new_page()
+        pg.goto(page.resolve().as_uri())
+        pg.wait_for_function("window.kitsmithPage && window.kitsmithPage.ready", timeout=60_000)
+        assert pg.locator("#strip .thumb").count() == len(manual.steps) + 1  # every step plus the finished build
+        pg.click("#next")
+        pg.click("#tab-parts")
+        assert pg.is_visible("#view-parts") and not pg.is_visible("#view-build")
+        cards = pg.locator("#partsList input[type=checkbox]")
+        assert cards.count() == len({(p.name, p.colour) for s in manual.steps for p in s})
+        cards.first.check()
+        pg.reload()
+        pg.wait_for_function("window.kitsmithPage && window.kitsmithPage.ready", timeout=60_000)
+        assert pg.evaluate("kitsmithPage.step") == 2  # the step you reached is remembered
+        pg.click("#tab-parts")
+        assert pg.locator("#partsList input[type=checkbox]").first.is_checked()
+        pg.click("#tab-buy")
+        assert pg.is_visible("#view-buy")
+        pg.evaluate(f"kitsmithPage.show({len(manual.steps) + 1})")
+        assert pg.evaluate("kitsmithPage.turning") is True  # the finished build turns on its own
+        pg.click("#themeToggle")
+        theme = pg.evaluate("document.documentElement.dataset.theme")
+        assert theme in ("light", "dark")
+        pg.reload()
+        assert pg.evaluate("document.documentElement.dataset.theme") == theme  # the choice is remembered
+        pg2 = ctx.new_page()
+        pg2.goto(show.resolve().as_uri())
+        pg2.wait_for_function("window.kitsmithPage && window.kitsmithPage.ready", timeout=60_000)
+        assert pg2.locator("#tab-buy").count() == 0
+        b.close()

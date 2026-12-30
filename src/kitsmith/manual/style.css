@@ -41,4 +41,4 @@ h2 { break-after: avoid; }
 .parts .size { font-size: 10pt; font-weight: 600; color: #222; margin-left: 1mm; }
 
 .cover .small, .final .small { display: flex; align-items: center; gap: 4mm; }
-.small .logo { height: 9mm; width: auto; flex: none; }
+.small .logo { height: 15mm; width: auto; flex: none; }
