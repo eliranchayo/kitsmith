@@ -1,7 +1,8 @@
 """Split the agent's big build steps into small manual steps (at most MAX_NEW_PARTS new parts each).
 
-Parts never move across the agent's steps. Inside a big step they go lowest layer first, neighbours together,
-and every small step must stand on what is built so far: a chunk that would float merges into the next one.
+Parts never move across the agent's steps. Inside a big step they go lowest layer first (then row by row), and
+every small step must stand on what is built so far: a part that would float waits for a later small step (it
+leans on a part that comes later in the same agent step).
 """
 
 from __future__ import annotations
@@ -16,12 +17,19 @@ def _key(p: bl.Placement) -> tuple[float, float, float]:
     return (round(t.z, 3), round(t.y, 3), round(t.x, 3))
 
 
-def _stands(order: list[bl.Placement], upto: int, model: bl.LegoBuild) -> bool:
-    """True when the first `upto` placements of `order` have no floating part."""
-    sub = bl.LegoBuild(order, model.names, joints=model.joints)
-    for i in range(len(order) - 1, upto - 1, -1):
-        sub.remove(i)
-    return not sub.floating_placements
+def _floating(model: bl.LegoBuild, keep: set[int], chunk: list[bl.Placement]) -> list[bl.Placement]:
+    """The parts of `chunk` that float in the model holding only the placements whose id is in `keep`."""
+    sub = model.copy()  # every placement stays until removed, so joints stay valid
+    for i in range(len(sub.placements) - 1, -1, -1):
+        if id(sub.placements[i]) not in keep:
+            sub.remove(i)
+    ids = {id(q) for q in sub.floating_placements}
+    if not ids:
+        return []
+    found = [p for p in chunk if id(p) in ids]
+    if len(found) < len(ids):  # leaves of a sub-model (a minifig) float: they are not top-level placements
+        found += [p for p in chunk if isinstance(p.content, bl.LegoBuild) and p not in found]
+    return found or chunk[-1:]
 
 
 def split_steps(model: bl.LegoBuild, bags: tuple[int, ...],
@@ -31,32 +39,41 @@ def split_steps(model: bl.LegoBuild, bags: tuple[int, ...],
     steps = model.steps
     if all(len(g) <= max_new for g in steps):
         return model, tuple(bags)
-    groups: list[list[bl.Placement]] = []  # the new steps, built up in order
+    groups: list[list[bl.Placement]] = []  # the new steps, in order
     first: list[int] = []  # first new step of each agent step
-    order: list[bl.Placement] = []  # every placement, in the new order
-    rest = [p for g in steps for p in g]
+    built: set[int] = set()  # ids of the placements in `groups`
     for g in steps:
         first.append(len(groups))
-        if len(g) <= max_new:
-            groups.append(list(g))
-            order += g
-            continue
-        todo = sorted(g, key=_key)
-        done = len(order)
-        order += todo
-        tail = order + rest[len(order):]  # every part (later steps last), so joints stay valid
-        chunk: list[bl.Placement] = []
-        for k, p in enumerate(todo):
-            chunk.append(p)
-            if k == len(todo) - 1:  # the gate already passed the whole step: it stands
-                groups.append(chunk)
-            elif len(chunk) >= max_new:
-                start = done + k + 1 - len(chunk)  # where this chunk begins in `tail`
-                # the longest head of the chunk that stands closes a step; the rest carries over
-                j = next((j for j in range(min(len(chunk), max_new), 0, -1) if _stands(tail, start + j, model)), 0)
-                if j:
-                    groups.append(chunk[:j])
-                    chunk = chunk[j:]
+        pending = sorted(g, key=_key) if len(g) > max_new else list(g)
+        if not pending:  # an empty step (a repeated marker) stays an empty step
+            groups.append([])
+        while pending:
+            if len(pending) <= max_new:  # the gate passed the whole agent step, so its last part stands
+                groups.append(pending)
+                break
+            chunk: list[bl.Placement] = []
+            waiting: list[bl.Placement] = []
+            i = 0
+            while True:
+                while len(chunk) < max_new and i < len(pending):
+                    chunk.append(pending[i])
+                    i += 1
+                if not chunk:
+                    break
+                fl = _floating(model, built | {id(p) for p in chunk}, chunk)
+                if not fl:
+                    break
+                waiting += fl
+                chunk = [p for p in chunk if p not in fl]
+            if not chunk:  # nothing stands on its own yet: the rest of the agent step is one small step
+                groups.append(pending)
+                break
+            groups.append(chunk)
+            built |= {id(p) for p in chunk}
+            pending = sorted(waiting + pending[i:], key=_key)
+        for grp in groups[first[-1]:]:  # everything this agent step placed is built now
+            built |= {id(p) for p in grp}
+    order = [p for grp in groups for p in grp]
     markers, n = [], 0
     for grp in groups:
         n += len(grp)

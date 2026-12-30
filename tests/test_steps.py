@@ -55,11 +55,30 @@ def test_empty_step_kept():
     assert len(s.steps) == len(split_steps(logo(), (0,))[0].steps) + 1
 
 
-def test_part_that_cannot_stand_alone_merges():
+def test_part_that_cannot_stand_alone_waits_for_its_support():
     m = hanging()
     assert check(m).ok
     s, _ = split_steps(m, (0,))
     assert check(s).ok
     step_of = {id(p): k for k, g in enumerate(s.steps) for p in g}
-    assert step_of[id(m.names["hang"])] == step_of[id(m.names["cap"])]
+    assert step_of[id(m.names["hang"])] >= step_of[id(m.names["cap"])]
     assert all(len(g) <= 6 for g in s.steps)
+
+
+def test_hanging_part_far_from_its_support_does_not_freeze_the_step():
+    """A brick hanging under a cap plate sorts 11 parts before the cap: the rest of the step still splits."""
+    m = bl.LegoBuild()
+    m.add(bl.plate(8, 8, bl.Color.GREEN), (0, 0, 0))
+    for z in range(3):
+        m.add(bl.brick(1, 1, 1, bl.Color.WHITE), (0, 0, bl.PLATE + z))
+    m.add_step()
+    for z in range(3):  # three layers of 10 on the far side, the top one level with the hanging brick
+        for x in range(5):
+            for y in (4, 5):
+                m.add(bl.brick(1, 1, 1, bl.Color.RED), (x, y, bl.PLATE + z))
+    m.add(bl.brick(1, 1, 1, bl.Color.BLUE), (1, 0, bl.PLATE + 2), name="hang")
+    m.add(bl.plate(2, 1, bl.Color.BLUE), (0, 0, bl.PLATE + 3), name="cap")
+    assert check(m).ok
+    s, _ = split_steps(m, (0,))
+    assert check(s).ok
+    assert all(len(g) <= 6 for g in s.steps), [len(g) for g in s.steps]
