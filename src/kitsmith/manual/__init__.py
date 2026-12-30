@@ -17,13 +17,13 @@ from typing import Any
 import bricklayer as bl
 
 from ..bom import BomLine, bom, color_code, part_name
+from ..brand import logo_svg
 from ..render import DEFAULT_VIEWS, Renderer, content_box, crop, draw_pointer, outline_boxes, pointer_targets
 from ..scene import KitConfig
 from ..stores import StorePlan
 from ..swaps import colour_name
 from .steps import split_steps
 
-TRADEMARK = "LEGO® is a trademark of the LEGO Group, which does not sponsor, authorize, or endorse this project."
 LDRAW_CREDIT = ("Part shapes from the LDraw parts library (library.ldraw.org), licensed CC BY 4.0. "
                 "Made with Kitsmith and BrickLayer.")
 PLAN_BANNER = ("This manual follows the plan, not a checked order. If a part turns out short while sorting, "
@@ -200,7 +200,7 @@ def build_manual(model: bl.LegoBuild, kit: KitConfig, lines: list[BomLine], plan
             else f'<div class="banner warn">{PLAN_BANNER}</div>')
     pages.append(f'<div class="page cover"><h1>{title}</h1><img src="{_img(hero.png)}">'
                  f'<p>{sum(x.qty for x in lines)} pieces, {len(model.steps)} steps, {n_bags} bag(s)</p>{note}'
-                 f'<div class="small">{TRADEMARK}</div></div>')
+                 f'<div class="small">{logo_svg()}</div></div>')
 
     rows = []
     for s in plan.stores:
@@ -258,11 +258,11 @@ def build_manual(model: bl.LegoBuild, kit: KitConfig, lines: list[BomLine], plan
                      f'<div class="shot"><img src="{_img(res.png)}"></div></div>')
 
     pages.append(f'<div class="page final"><h1>Done!</h1><img src="{_img(hero.png)}">'
-                 f'<div class="small">{LDRAW_CREDIT}<br>{TRADEMARK}</div></div>')
+                 f'<div class="small">{logo_svg()}</div></div>')
 
     css = resources.files("kitsmith.manual").joinpath("style.css").read_text(encoding="utf-8")
     doc = ("<!doctype html><html><head><meta charset='utf-8'><title>" + title + "</title><style>" + css
-           + "</style></head><body class='{mode}'>" + "".join(pages) + "</body></html>")
+           + "</style></head><body class='{mode}'><!-- " + LDRAW_CREDIT + " -->" + "".join(pages) + "</body></html>")
     out.mkdir(parents=True, exist_ok=True)
     html_path = out / "manual.html"
     html_path.write_text(doc.replace("{mode}", "print"), encoding="utf-8")

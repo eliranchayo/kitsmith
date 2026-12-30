@@ -68,12 +68,15 @@ def test_step_lists_a_minifig_as_the_pieces_stores_sell():
     assert ("973c002", 4) in total and not any(pid in ("3818", "3819", "3820") for pid, _ in total)
 
 
-def test_trademark_and_ldraw_credit_on_last_page(manual):
+def test_logo_no_credit_lines_on_the_pages(manual):
     _, _, m = manual
     html = m.html.read_text(encoding="utf-8")
     last = html.rsplit('class="page', 1)[1]
-    assert "LEGO® is a trademark of the LEGO Group, which does not sponsor, authorize, or endorse this project." in last
-    assert "LDraw" in last and "CC BY 4.0" in last
+    assert 'class="logo"' in last and "LDraw" not in last.split("-->")[-1]  # no credit line on the page
+    assert "<!-- Part shapes from the LDraw parts library" in html  # the CC BY 4.0 credit stays in the source
+    cover = html.split('class="page cover"')[1].split('class="page')[0]
+    assert 'class="logo"' in cover
+    assert "trademark" not in html
 
 
 def test_print_pdf_is_a4(manual):

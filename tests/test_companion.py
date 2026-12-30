@@ -10,7 +10,7 @@ from kitsmith.carts import count_buttons, write_carts
 from kitsmith.companion import write_kit_page
 from kitsmith.gate import write_model
 from kitsmith.ldraw_lib import find_ldraw_library
-from kitsmith.manual import TRADEMARK, build_manual
+from kitsmith.manual import build_manual
 from kitsmith.notices import Notice
 from kitsmith.scene import load_scene
 from kitsmith.stock import stock
@@ -45,7 +45,7 @@ def test_kit_page_carries_the_same_cart_buttons(kit):
     _, _, carts, page, _ = kit
     assert count_buttons(page) == count_buttons(carts.page)
     text = page.read_text(encoding="utf-8")
-    assert "no new ones in stock" in text and TRADEMARK in text
+    assert "no new ones in stock" in text
     assert 'href="manual/manual-print-A4.pdf"' in text  # downloads are relative to the page
 
 
@@ -55,6 +55,18 @@ def test_showcase_has_no_carts_and_links_to_kitsmith(kit):
     assert "addtocart" not in text and "github.com/eliranchayo/kitsmith" in text
     assert (show.parent / "manual-print-A4.pdf").exists()  # the showcase folder stands on its own
     assert 'href="manual-print-A4.pdf"' in text
+
+
+def test_footer_links_and_short_credit(kit):
+    _, _, _, page, show = kit
+    for text in (page.read_text(encoding="utf-8"), show.read_text(encoding="utf-8")):
+        foot = text.split("<footer")[1].split("</footer>")[0]
+        assert "Built with" in foot and 'class="heart"' in foot
+        assert "https://github.com/eliranchayo/kitsmith" in foot and "https://www.linkedin.com/in/eliran-chayo" in foot
+        assert "LDraw" not in foot and "trademark" not in foot
+        assert "<!-- Part shapes: LDraw parts library" in text  # the CC BY 4.0 credit stays in the source
+        for a in text.split("<a ")[1:]:
+            assert 'target="_blank"' in a.split(">")[0], a[:80]  # every link opens a new tab
 
 
 def test_page_needs_nothing_from_the_internet(kit):
@@ -75,11 +87,14 @@ def test_page_opens_from_disk_and_steps_through(kit):
         pg.goto(page.resolve().as_uri())
         pg.wait_for_function("window.kitsmithPage && window.kitsmithPage.ready", timeout=60_000)
         info = pg.evaluate("({parts: kitsmithPage.parts, steps: kitsmithPage.steps, step: kitsmithPage.step})")
-        assert info == {"parts": len(scene.model.placements), "steps": len(manual.steps), "step": 1}
+        assert info == {"parts": len(scene.model.placements), "steps": len(manual.steps) + 1, "step": 1}
         pg.click("#next")
         assert pg.evaluate("kitsmithPage.step") == 2
         assert pg.inner_text("#stepNo") == "2"
         assert pg.locator("#stepParts li").count() == len(manual.steps[1])
+        pg.evaluate(f"kitsmithPage.show({len(manual.steps) + 1})")  # the last step: the finished build
+        assert pg.evaluate("[kitsmithPage.visible(), kitsmithPage.tinted()]") == [len(scene.model.placements), 0]
+        assert "finished" in pg.inner_text("#stepParts")
         b.close()
     assert errors == []
 
@@ -136,3 +151,12 @@ def test_names_with_placeholders_do_not_break_the_page(kit, tmp_path):
     import json
 
     assert json.loads(data)["notices"][0]["what"] == "{{data}}"
+
+
+def test_header_and_manual_carry_the_logo(kit):
+    _, manual, _, page, show = kit
+    for text in (page.read_text(encoding="utf-8"), show.read_text(encoding="utf-8")):
+        header = text.split("<header")[1].split("</header>")[0]
+        assert 'class="logo"' in header and 'aria-label="Kitsmith"' in header
+    final = manual.html.read_text(encoding="utf-8").split('class="page final"')[1]
+    assert 'class="logo"' in final and 'aria-label="Kitsmith"' in final
