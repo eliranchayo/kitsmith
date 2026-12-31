@@ -94,10 +94,19 @@ kitsmith build examples/reading-corner --offline-fixtures examples/reading-corne
 
 ### More examples
 
-| [Park bench](examples/bench/) | [Bus stop](examples/bus-stop/) | [Reading corner](examples/reading-corner/) |
+Every example has its kit page online: turn the model in 3D and step through the build. [See them all](https://eliranchayo.github.io/kitsmith/).
+
+| [Kitsmith logo](examples/kitsmith-logo/) | [Kitsmith logo mosaic](examples/kitsmith-logo-mosaic/) | [Reading corner](examples/reading-corner/) |
 |---|---|---|
-| <img src="docs/images/bench-front34.png" alt="Park bench" width="260"> | <img src="docs/images/bus-stop-front34.png" alt="Bus stop" width="260"> | <img src="docs/images/reading-corner-front34.png" alt="Reading corner" width="260"> |
-| 7 pieces, 3 steps | 18 pieces, 7 steps, 2 bags, a minifig | 49 pieces, 12 steps, 3 bags, a seated minifig |
+| <img src="docs/images/kitsmith-logo-front34.png" alt="The Kitsmith anvil as a standing brick sign" width="260"> | <img src="docs/images/kitsmith-logo-mosaic.png" alt="The Kitsmith logo as a tile mosaic" width="260"> | <img src="docs/images/reading-corner-front34.png" alt="Reading corner" width="260"> |
+| 342 pieces, 60 steps | 80 x 48 studs, 15 plates, 3,855 pieces | 49 pieces, 12 steps, 3 bags, a seated minifig |
+| [Open the kit page](https://eliranchayo.github.io/kitsmith/kitsmith-logo/kit.html) | [Open the kit page](https://eliranchayo.github.io/kitsmith/kitsmith-logo-mosaic/kit.html) | [Open the kit page](https://eliranchayo.github.io/kitsmith/reading-corner/kit.html) |
+
+| [Bus stop](examples/bus-stop/) | [Park bench](examples/bench/) | [Sunset mosaic](examples/sunset-mosaic/) |
+|---|---|---|
+| <img src="docs/images/bus-stop-front34.png" alt="Bus stop" width="260"> | <img src="docs/images/bench-front34.png" alt="Park bench" width="260"> | <img src="docs/images/sunset-mosaic.png" alt="A 32 x 32 sunset mosaic" width="260"> |
+| 18 pieces, 7 steps, 2 bags, a minifig | 7 pieces, 3 steps | 32 x 32 studs, 4 plates, 1,028 pieces |
+| [Open the kit page](https://eliranchayo.github.io/kitsmith/bus-stop/kit.html) | [Open the kit page](https://eliranchayo.github.io/kitsmith/bench/kit.html) | [Open the kit page](https://eliranchayo.github.io/kitsmith/sunset-mosaic/kit.html) |
 
 ## Your kit page
 

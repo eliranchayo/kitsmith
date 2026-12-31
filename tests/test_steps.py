@@ -46,13 +46,33 @@ def test_small_steps_untouched(bench_dir):
     assert bags == (0, 2)
 
 
-def test_empty_step_kept():
+def test_empty_steps_at_the_end_are_dropped():
     m = logo()
     m.add_step()
     m.add_step()
     s, _ = split_steps(m, (0,))
-    assert len(s.steps[-1]) == 0
-    assert len(s.steps) == len(split_steps(logo(), (0,))[0].steps) + 1
+    assert all(s.steps) and len(s.steps) == len(split_steps(logo(), (0,))[0].steps)
+
+
+def test_empty_steps_are_dropped_even_when_no_step_needs_splitting(bench_dir):
+    m = load_scene(bench_dir).model
+    n = len(m.steps)
+    m.add_step()
+    m.add_step()
+    s, bags = split_steps(m, (0, 2, n))  # a bag that starts on an empty step starts with the next real one
+    assert len(s.steps) == n and all(s.steps)
+    assert bags == (0, 2, n)
+
+
+def test_an_empty_step_in_the_middle_is_dropped_and_bags_follow():
+    m = bl.LegoBuild()
+    m.add(bl.plate(4, 4, bl.Color.GREEN), (0, 0, 0))
+    m.add_step()
+    m.add_step()  # empty: the agent called add_step twice
+    m.add(bl.brick(1, 1, 1, bl.Color.RED), (0, 0, bl.PLATE))
+    s, bags = split_steps(m, (0, 2))
+    assert [len(g) for g in s.steps] == [1, 1]
+    assert bags == (0, 1)
 
 
 def test_part_that_cannot_stand_alone_waits_for_its_support():

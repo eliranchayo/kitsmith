@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Empty steps (an extra `add_step` in a scene) no longer turn into empty pages and empty kit-page steps.
+- Mosaics without dither snap every pixel to a brick colour before each stud takes the majority, so thin outlines
+  stay their own colour instead of blending into one the picture doesn't have.
+- Two new examples: the Kitsmith logo as a standing brick sign and as an 80 x 48 mosaic.
+- The example kit pages are online at https://eliranchayo.github.io/kitsmith/, rebuilt on every push.
+
 ## 0.1.0 (2026-12-31)
 
 The first release.

@@ -1,0 +1,52 @@
+name: pages
+# The example kit pages at https://eliranchayo.github.io/kitsmith/: every example built offline (made-up stores),
+# its showcase kit page and manual, and an index.
+on:
+  push:
+    branches: [main]
+    paths: ["examples/**", "src/**", "scripts/build_pages.py", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      KITSMITH_DATA: ${{ github.workspace }}/.kitsmith-data
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - name: Cache LDraw library
+        uses: actions/cache@v4
+        with:
+          path: .kitsmith-data/ldraw
+          key: ldraw-complete-2026-11
+      - run: uv sync
+      - run: uv run playwright install --with-deps chromium-headless-shell
+      - run: uv run kitsmith setup --no-key
+      - run: uv run python scripts/build_pages.py _site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

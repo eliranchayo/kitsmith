@@ -96,6 +96,16 @@ def _nearest(lab: tuple[float, float, float], labs: dict[int, tuple[float, float
 
 def _fit(im: Image.Image, width: int) -> Image.Image:
     """Crop the picture to whole plates (centred) and scale it to one pixel a stud."""
+    crop = _crop(im, width)
+    return crop.resize((width, _height(crop, width)), Image.Resampling.BOX)  # each stud = its block's average
+
+
+def _height(im: Image.Image, width: int) -> int:
+    return max(PLATE, round(width * im.height / im.width / PLATE) * PLATE)
+
+
+def _crop(im: Image.Image, width: int) -> Image.Image:
+    """The picture on white, cropped (centred) to the shape of whole plates, at full size."""
     if width not in WIDTHS:
         raise KitsmithError(f"width must be a whole number of 16-stud plates: one of {', '.join(map(str, WIDTHS))}")
     if im.mode in ("RGBA", "LA", "P"):
@@ -111,7 +121,7 @@ def _fit(im: Image.Image, width: int) -> Image.Image:
     else:  # too tall: trim top and bottom
         h = round(im.width / want)
         im = im.crop((0, (im.height - h) // 2, im.width, (im.height - h) // 2 + h))
-    return im.resize((width, height), Image.Resampling.BOX)  # each stud = the average of its block of pixels
+    return im
 
 
 def image_to_grid(im: Image.Image, width: int = 32, colours: int = 12, dither: bool = False,
@@ -124,6 +134,8 @@ def image_to_grid(im: Image.Image, width: int = 32, colours: int = 12, dither: b
     if not pal:
         raise KitsmithError("no tile colours left to make the mosaic from")
     labs = {k: _lab(v) for k, v in pal.items()}
+    if not dither:  # each stud takes the colour most of its pixels are nearest to: a thin line never blends
+        return _vote(im, width, labs, colours)
     w, h = small.size
     pixels: list[tuple[int, int, int]] = [small.getpixel((x, y)) for y in range(h) for x in range(w)]  # type: ignore[misc]
     cache: dict[tuple[int, int, int], tuple[float, float, float]] = {}
@@ -140,9 +152,6 @@ def image_to_grid(im: Image.Image, width: int = 32, colours: int = 12, dither: b
             keep = {k: keep[k] for k in use}
             break
         del keep[min(use, key=lambda k: (use[k], k))]
-    if not dither:
-        codes = [_nearest(lab_of(p), keep) for p in pixels]
-        return [codes[r * w:(r + 1) * w] for r in range(h)]
     err = [[float(c) for c in p] for p in pixels]  # Floyd-Steinberg in RGB, colour picked in Lab
     codes = [0] * len(pixels)
     for i in range(len(pixels)):
@@ -259,6 +268,45 @@ def mosaic_model(grid: list[list[int]], piece: str = TILE) -> bl.LegoBuild:
                 for c in range(c0, c0 + PLATE):
                     m.add(bl.Element(piece, colours[grid[r][c]]), (c, h - 1 - r, bl.PLATE))
     return m
+
+
+def _vote(im: Image.Image, width: int, labs: dict[int, tuple[float, float, float]], colours: int,
+          per_stud: int = 8) -> list[list[int]]:
+    """Rows of colour codes without dithering: every pixel (sampled `per_stud` x `per_stud` a stud) snapped to its
+    nearest colour, the least used colours folded into their neighbours until `colours` are left, then each stud the
+    colour most of its pixels have."""
+    crop = _crop(im, width)
+    w, h = width, _height(crop, width)
+    fine = crop.resize((w * per_stud, h * per_stud), Image.Resampling.BOX)
+    q = fine.quantize(colors=64, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+    flat = q.getpalette() or []
+    shades = [_lab(tuple(flat[3 * i:3 * i + 3])) for i in range(len(flat) // 3)]  # type: ignore[arg-type]
+    idx = q.load()
+    assert idx is not None
+    cells = [[Counter(idx[c * per_stud + dx, r * per_stud + dy] for dy in range(per_stud) for dx in range(per_stud))
+              for c in range(w)] for r in range(h)]
+
+    def grid(keep: dict[int, tuple[float, float, float]]) -> list[list[int]]:
+        code_of = [_nearest(lab, keep) for lab in shades]
+        out = []
+        for row in cells:
+            line = []
+            for cnt in row:
+                votes: Counter[int] = Counter()
+                for i, n in cnt.items():
+                    votes[code_of[i]] += n  # type: ignore[index]
+                line.append(max(votes, key=lambda k: (votes[k], -k)))
+            out.append(line)
+        return out
+
+    keep = dict(labs)
+    while True:
+        g = grid(keep)
+        use = Counter(c for row in g for c in row)
+        if len(use) <= max(1, colours):
+            return g
+        keep = {k: keep[k] for k in use}
+        del keep[min(use, key=lambda k: (use[k], k))]
 
 
 def mosaic_piece(model: bl.LegoBuild) -> str:

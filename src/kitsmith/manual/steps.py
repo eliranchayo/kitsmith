@@ -35,17 +35,20 @@ def _floating(model: bl.LegoBuild, keep: set[int], chunk: list[bl.Placement]) ->
 def split_steps(model: bl.LegoBuild, bags: tuple[int, ...],
                 max_new: int = MAX_NEW_PARTS) -> tuple[bl.LegoBuild, tuple[int, ...]]:
     """A new model with every step of more than `max_new` parts cut into buildable sub-steps, and `bags`
-    (start step of each bag, in the agent's steps) remapped to the new step numbers. The input is untouched."""
+    (start step of each bag, in the agent's steps) remapped to the new step numbers. Empty steps (an extra
+    add_step) are dropped: a bag that starts on one starts with the next step that has parts. The input is untouched."""
     steps = model.steps
     if all(len(g) <= max_new for g in steps):
-        return model, tuple(bags)
+        if all(steps):
+            return model, tuple(bags)
+        return _finish(model, [list(g) for g in steps], list(range(len(steps))), bags)
     groups: list[list[bl.Placement]] = []  # the new steps, in order
     first: list[int] = []  # first new step of each agent step
     built: set[int] = set()  # ids of the placements in `groups`
     for g in steps:
         first.append(len(groups))
         pending = sorted(g, key=_key) if len(g) > max_new else list(g)
-        if not pending:  # an empty step (a repeated marker) stays an empty step
+        if not pending:  # an empty step: dropped in _finish
             groups.append([])
         while pending:
             if len(pending) <= max_new:  # the gate passed the whole agent step, so its last part stands
@@ -73,10 +76,22 @@ def split_steps(model: bl.LegoBuild, bags: tuple[int, ...],
             pending = sorted(waiting + pending[i:], key=_key)
         for grp in groups[first[-1]:]:  # everything this agent step placed is built now
             built |= {id(p) for p in grp}
+    return _finish(model, groups, first, bags)
+
+
+def _finish(model: bl.LegoBuild, groups: list[list[bl.Placement]], first: list[int],
+            bags: tuple[int, ...]) -> tuple[bl.LegoBuild, tuple[int, ...]]:
+    """The model of these step groups without the empty ones, and each bag's start step in the new numbers."""
+    new_index, kept = [], 0  # new_index[g]: the new number of group g, or of the next group with parts
+    for grp in groups:
+        new_index.append(kept)
+        kept += bool(grp)
+    new_index.append(kept)
+    groups = [g for g in groups if g]
     order = [p for grp in groups for p in grp]
     markers, n = [], 0
     for grp in groups:
         n += len(grp)
         markers.append(n)
     out = bl.LegoBuild(order, model.names, markers, joints=model.joints)
-    return out, tuple(first[b] if b < len(first) else len(groups) for b in bags)
+    return out, tuple(new_index[first[b]] if b < len(first) else len(groups) for b in bags)

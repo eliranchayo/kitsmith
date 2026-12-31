@@ -1,0 +1,80 @@
+{
+ "note": "Made-up stores for offline runs and tests. Not real stock.",
+ "offers": [
+  {
+   "boid": "14324-38",
+   "design": "14324",
+   "color_id": "38",
+   "store_id": "example store b",
+   "store_name": "Example Store B",
+   "country": "IL",
+   "price": 0.2,
+   "qty": 25,
+   "condition": "new",
+   "currency": "ILS",
+   "minimum_order": 0.0,
+   "lot_id": "9714003",
+   "store_url": "https://example-store-b.example"
+  },
+  {
+   "boid": "55275-38",
+   "design": "55275",
+   "color_id": "38",
+   "store_id": "example store a",
+   "store_name": "Example Store A",
+   "country": "IL",
+   "price": 0.3,
+   "qty": 547,
+   "condition": "new",
+   "currency": "ILS",
+   "minimum_order": 0.0,
+   "lot_id": "9695982",
+   "store_url": "https://example-store-a.example"
+  },
+  {
+   "boid": "55275-81",
+   "design": "55275",
+   "color_id": "81",
+   "store_id": "example store a",
+   "store_name": "Example Store A",
+   "country": "IL",
+   "price": 0.21,
+   "qty": 1143,
+   "condition": "new",
+   "currency": "ILS",
+   "minimum_order": 0.0,
+   "lot_id": "9338625",
+   "store_url": "https://example-store-a.example"
+  },
+  {
+   "boid": "55275-92",
+   "design": "55275",
+   "color_id": "92",
+   "store_id": "example store a",
+   "store_name": "Example Store A",
+   "country": "IL",
+   "price": 0.83,
+   "qty": 1882,
+   "condition": "new",
+   "currency": "ILS",
+   "minimum_order": 0.0,
+   "lot_id": "9026746",
+   "store_url": "https://example-store-a.example"
+  },
+  {
+   "boid": "55275-43",
+   "design": "55275",
+   "color_id": "43",
+   "store_id": "example store b",
+   "store_name": "Example Store B",
+   "country": "IL",
+   "price": 0.8,
+   "qty": 308,
+   "condition": "new",
+   "currency": "ILS",
+   "minimum_order": 0.0,
+   "lot_id": "9294882",
+   "store_url": "https://example-store-b.example"
+  }
+ ]
+}

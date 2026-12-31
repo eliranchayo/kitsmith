@@ -190,3 +190,21 @@ def test_a_round_plate_mosaic_reads_back_and_passes_the_gate():
     assert read_grid(m) == grid and check(m).ok
     lines, _ = bom(m)
     assert {x.ldraw_id for x in lines} == {"91405", "6141"}
+
+
+def test_thin_lines_do_not_blend_into_a_colour_the_picture_lacks():
+    from PIL import ImageDraw
+
+    from kitsmith.mosaic import image_to_grid
+
+    def solid(rgb):
+        return image_to_grid(Image.new("RGB", (160, 160), rgb), width=16)[0][0]
+
+    red, orange, black = (210, 25, 30), (252, 180, 0), (20, 20, 20)
+    pic = Image.new("RGB", (320, 320), red)
+    d = ImageDraw.Draw(pic)
+    d.rectangle((0, 160, 320, 320), fill=orange)
+    for x in range(7, 320, 23):  # black lines 4 px wide: a cell is 20 px, so most cells straddle a line
+        d.rectangle((x, 0, x + 3, 320), fill=black)
+    grid = image_to_grid(pic, width=32, colours=5)
+    assert {c for row in grid for c in row} <= {solid(red), solid(orange), solid(black)}
