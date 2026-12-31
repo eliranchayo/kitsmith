@@ -189,6 +189,8 @@ No MCP? Every tool is also a command: `kitsmith check`, `render`, `build`, `orde
 
 **Does my AI agent see my Brick Owl key?** No. The key stays in a config file on your computer and never passes through the chat.
 
+**Is it safe to open a kit someone sent me?** Only if you trust them. A kit's `scene.py` is a Python script, and opening the kit runs it, like any script you download.
+
 **Can I use BrickLink instead?** Not yet. Kitsmith finds stock and fills carts on Brick Owl only.
 
 **How do I hear about updates?** Kitsmith checks GitHub for a new release once a day and tells you after a command; your agent mentions it too. `KITSMITH_NO_UPDATE_CHECK=1` turns it off.

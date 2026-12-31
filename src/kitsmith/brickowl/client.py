@@ -168,6 +168,9 @@ class HttpBrickOwl(_Lookups):
         return list(raw.values()) if isinstance(raw, dict) else list(raw or [])  # type: ignore[arg-type]
 
     def order_items(self, order_id: str) -> object:
+        # The id becomes part of a cache file name: digits only, so "../x" can't leave the cache.
+        if not str(order_id).isdigit():
+            raise KitsmithError(f"{order_id!r} is not a Brick Owl order number (digits only).")
         return self._get("order/items", f"order_items_{order_id}", order_id=order_id, list_type="customer", _ttl=300)
 
     def _get(self, path: str, name: str, _ttl: int | None = None, **params) -> object:

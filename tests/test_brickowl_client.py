@@ -122,3 +122,16 @@ def test_forbidden_call_is_not_called_a_bad_key(tmp_path, monkeypatch):
         client._get("catalog/lookup", "x", boid="1")
     assert "does not allow catalog/lookup" in str(e.value) and "rejected" not in str(e.value)
     assert KEY not in str(e.value)
+
+
+def test_order_id_must_be_digits(tmp_path, monkeypatch):
+    """An order id goes into a cache file name, so "../x" must never reach the file system."""
+    def no_network(req, timeout=0):
+        raise AssertionError("must not call Brick Owl")
+
+    monkeypatch.setattr("urllib.request.urlopen", no_network)
+    client = HttpBrickOwl(Config(brickowl_key=Secret(KEY)), cache=tmp_path / "c")
+    for bad in ("../../x", "12/34", "", "1 2"):
+        with pytest.raises(KitsmithError, match="order number"):
+            client.order_items(bad)
+    assert not any(tmp_path.rglob("*x.json"))

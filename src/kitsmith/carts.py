@@ -46,6 +46,16 @@ class CartFiles:
     lots: dict[str, list] = field(default_factory=dict)  # lot id -> [ldraw id, colour], for count_buttons
 
 
+# Real stores are https://<store>.brickowl.com. The offline examples use the reserved .example domain (RFC 2606),
+# which nobody can own, so their demo buttons stay.
+_STORE_URL = re.compile(r"^https://[a-z0-9-]+\.(brickowl\.com|example)/?$", re.IGNORECASE)
+
+
+def is_brickowl_store(url: str) -> bool:
+    """Add-to-cart buttons post only to a Brick Owl store address; anything else gets the wanted list."""
+    return bool(_STORE_URL.match(url or ""))
+
+
 def button_form(b: CartButton) -> str:
     return (f'<form method="post" action="{html.escape(b.action)}" target="_blank"><input type="hidden" name="data" '
             f'value="{html.escape(b.data)}"><button>Add {b.parts} parts to my {html.escape(b.store)} cart'
@@ -125,7 +135,7 @@ def _write_page(plan: StorePlan, files: CartFiles, in_xml: dict[str, list], path
         if not lots:
             continue
         name = plan.store_name(store)
-        if all(lot.offer.lot_id and lot.offer.store_url for lot in lots):
+        if all(lot.offer.lot_id and is_brickowl_store(lot.offer.store_url) for lot in lots):
             qty: Counter[str] = Counter()
             for lot in lots:
                 qty[lot.offer.lot_id] += lot.qty

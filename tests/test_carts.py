@@ -107,3 +107,15 @@ def test_buttons_are_kept_as_data_for_the_kit_page(tmp_path):
     page = tmp_path / "kit.html"
     page.write_text(buttons_html(files), encoding="utf-8")  # the kit page reuses the same forms
     assert count_buttons(page) == count_buttons(files.page)
+
+
+def test_button_only_posts_to_a_brick_owl_store(tmp_path):
+    """A store address from the API that isn't https://<store>.brickowl.com gets the wanted list, not a button."""
+    from dataclasses import replace
+
+    for bad in ("https://evil.test/", "http://s1.brickowl.com", "https://brickowl.com.evil.example",
+                "javascript:alert(1)//.brickowl.com"):
+        o = replace(offer(A, "S1", 5, 1.0), store_url=bad)
+        _, _, files = make(tmp_path, [A], [o])
+        text = files.page.read_text(encoding="utf-8")
+        assert "<form" not in text and "wanted-s1.xml" in text, bad
