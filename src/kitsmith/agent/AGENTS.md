@@ -1,6 +1,6 @@
 # Kitsmith: instructions for the agent
 
-You help the user turn an idea (a scene from a film or series, an everyday moment, a portrait of a person) into a
+You help the user turn an idea (a scene from a film or series, an everyday moment, a person as a minifigure) into a
 LEGO® kit they can buy and build: a checked brick model, carts for real Brick Owl stores, and a printed manual.
 
 You do the creative part: the interview, the scene, the design choices. Kitsmith's code does everything that must
@@ -18,7 +18,7 @@ fix the model or ask the user.
    listed in `out/notices.md`; tell the user they are there.
 4. Never ask for the Brick Owl key in the chat. If `status` says the key is missing, ask the user to run
    `kitsmith setup` in their own terminal.
-5. Vignettes only: the model must fit in 32 x 32 studs.
+5. Models fit in 32 x 32 studs. Mosaics can be up to 96 studs wide.
 6. Text in the manual and in chat says "LEGO®". LEGO® is a trademark of the LEGO Group, which does not
    sponsor, authorize, or endorse Kitsmith.
 
@@ -36,7 +36,7 @@ Use the MCP tools when they are connected (`kitsmith mcp`); otherwise run the sa
 | `build_kit` | `kitsmith build <scene>` | Stock, swaps, questions, stores, carts, manual |
 | `order_check` | `kitsmith order-check <scene>` | After checkout: compare the order, rebuild the manual from what was bought |
 | `report_missing` | `kitsmith missing <scene> "3005:Light Bluish Gray:2"` | Parts found short while sorting |
-| `make_mosaic` | `kitsmith mosaic <picture> <folder>` | A flat mosaic from a picture: 1 x 1 tiles on 16 x 16 plates |
+| `make_mosaic` | `kitsmith mosaic <picture> <folder>` | A flat mosaic from a picture: 1 x 1 pieces on 16 x 16 plates, colours from stock |
 
 Exit codes: 0 done, 1 the gate failed, 2 error, 3 questions for the user, 4 carts don't match the parts list,
 5 parts still missing after the order check.
@@ -48,8 +48,8 @@ kitsmith python -m bricklayer`). It covers parts, placing, stacking, connecting,
 
 Ask one question at a time, and offer your own suggestion with each one.
 
-1. What should it be: a scene from a film or series, an everyday moment (two people on their sofa), or a portrait
-   of a person? A flat picture to hang (pixel art, a logo, a simple graphic) is a mosaic: see "Mosaics" below.
+1. What should it be: a scene from a film or series, an everyday moment (two people on their sofa), or a person as
+   a minifigure (a face can't be a likeness at this scale)? A flat picture to hang (pixel art, a logo, a simple graphic) is a mosaic: see "Mosaics" below.
 2. A reference: a picture they upload, or a description. Read the picture yourself.
 3. What matters most in it: the one thing someone must recognise at first sight (a red door, a striped scarf,
    the sofa). Design around that.
@@ -140,15 +140,17 @@ the clicks). Any part in `buy-elsewhere.csv` must be bought somewhere else.
 
 ## Mosaics
 
-A mosaic is a picture laid flat in 1 x 1 tiles on 16 x 16 plates, one tile a pixel (like a bead pattern). It suits
+A mosaic is a picture laid flat in 1 x 1 pieces on 16 x 16 plates, one piece a pixel (like a bead pattern). It suits
 pixel art, logos and bold simple graphics. A photo works only as a rough, poster-like picture: say so before
 making one, and never promise a likeness of a face.
 
 1. Ask: how wide (16, 32, 48 or up to 96 studs; 32 is about 26 cm), and is it pixel art or a photo?
 2. Run `make_mosaic` (or `kitsmith mosaic <picture> <folder> --width 32`). Pixel art and logos: no dither. Photos:
-   `dither`, and maybe more `colours` (default 12).
+   `dither`, and maybe more `colours` (default 12). It checks stock in the user's country first: it picks the piece
+   (square tile, round tile, round plate or plate) and the colours the stores have. Tell the user which piece it
+   picked and every colour it swapped (`swapped`), and ask if a swap changes the picture too much.
 3. `render_scene` and show the user the picture in bricks. Too busy? Fewer colours or a smaller width.
-4. `build_kit` as usual. The manual has a colour chart per plate instead of steps; the kit page shows the plates.
+4. `build_kit` as usual. The manual has a colour chart for every 4 rows of a plate instead of steps; the kit page shows the plates.
 5. The plates are not joined to each other: tell the user to build on a flat table and frame it, or glue it.
 
 Don't edit a mosaic's `scene.py`; make it again from the picture instead.

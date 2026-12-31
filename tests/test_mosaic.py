@@ -54,11 +54,11 @@ def test_width_must_be_whole_plates():
         image_to_grid(heart(), width=20)
 
 
-def test_model_is_plates_then_one_step_per_plate():
+def test_model_is_plates_then_four_rows_a_step():
     grid = [[RED] * 32 for _ in range(16)]
     m = mosaic_model(grid)
-    assert len(m.steps) == 3  # the base plates, then one step per 16 x 16 plate
-    assert len(m.steps[0]) == 2 and len(m.steps[1]) == 256 and len(m.steps[2]) == 256
+    assert len(m.steps) == 1 + 2 * 4  # the base plates, then each plate in four steps of four rows
+    assert len(m.steps[0]) == 2 and all(len(s) == 64 for s in m.steps[1:])
     lines, _ = bom(m)
     assert {(x.ldraw_id, x.qty) for x in lines} == {("91405", 2), (TILE, 512)}
     assert check(m).ok
@@ -92,7 +92,7 @@ def test_cli_makes_a_mosaic_folder(tmp_path, capsys):
 
     pic = tmp_path / "heart.png"
     heart().save(pic)
-    assert main(["mosaic", str(pic), str(tmp_path / "m"), "--width", "16", "--name", "Heart"]) == 0
+    assert main(["mosaic", str(pic), str(tmp_path / "m"), "--width", "16", "--name", "Heart", "--no-stock"]) == 0
     assert "16 x 16 studs" in capsys.readouterr().out
 
 
@@ -142,3 +142,51 @@ def test_preview_puts_the_picture_next_to_the_model(tmp_path):
     other = tmp_path / "other.png"
     heart().save(other)
     assert preview(scene, reference=other).compare == pv.compare
+
+
+def _stock(*lots: tuple[str, int, int]):
+    """A fake Brick Owl with one Israeli store holding (ldraw part, ldraw colour, qty) lots."""
+    from kitsmith.brickowl.client import Offer
+    from kitsmith.brickowl.fake import FakeBrickOwl
+
+    f = FakeBrickOwl([])
+    offers = []
+    for i, (part, colour, qty) in enumerate(lots):
+        design, bo = f.design_for(part), f.colour_for(colour)
+        assert design and bo
+        offers.append(Offer(f"{design}-{bo}", design, bo, "s1", "Store One", "IL", 0.1, qty, "new", "ILS",
+                            lot_id=str(1000 + i), store_url="https://s1.example"))
+    return FakeBrickOwl(offers)
+
+
+def test_stock_picks_the_piece_the_stores_have_in_every_colour():
+    from kitsmith.mosaic import plan_mosaic
+
+    client = _stock(("3070b", WHITE, 500), ("6141", WHITE, 500), ("6141", RED, 500))  # no red square tiles
+    plan = plan_mosaic(heart(), width=16, client=client, country="IL")
+    assert plan.piece == "6141"  # round 1 x 1 plates: both colours in stock
+    assert {c for r in plan.grid for c in r} == {RED, WHITE} and plan.short == {}
+
+
+def test_a_colour_the_stores_lack_becomes_the_nearest_one_they_have():
+    from kitsmith.mosaic import plan_mosaic
+
+    client = _stock(("3070b", WHITE, 500), ("3070b", RED, 5), ("3070b", 320, 500))  # 5 red, plenty of dark red
+    plan = plan_mosaic(heart(), width=16, piece="square", client=client, country="IL")
+    assert {c for r in plan.grid for c in r} == {320, WHITE}  # the heart turns dark red
+    assert plan.swapped == {RED: 320}
+
+
+def test_without_a_client_the_palette_is_the_common_one():
+    from kitsmith.mosaic import plan_mosaic
+
+    plan = plan_mosaic(heart(), width=16)
+    assert plan.piece == "3070b" and plan.swapped == {} and {c for r in plan.grid for c in r} == {RED, WHITE}
+
+
+def test_a_round_plate_mosaic_reads_back_and_passes_the_gate():
+    grid = image_to_grid(heart(), width=16)
+    m = mosaic_model(grid, piece="6141")
+    assert read_grid(m) == grid and check(m).ok
+    lines, _ = bom(m)
+    assert {x.ldraw_id for x in lines} == {"91405", "6141"}

@@ -10,7 +10,7 @@ import bricklayer as bl
 
 MAX_STUDS = 32  # v1 builds are vignettes: at most 32 x 32 studs
 MOSAIC_MAX_STUDS = 96  # a mosaic (`kitsmith mosaic`) may be bigger: it lies flat
-MOSAIC_PARTS = {"91405", "3070b"}  # 16 x 16 plates and 1 x 1 tiles
+MOSAIC_PARTS = {"91405", "3070b", "98138", "6141", "3024"}  # 16 x 16 plates and 1 x 1 pixels
 
 ProblemKind = Literal["collision", "floating", "oversize", "disconnected", "step order"]
 
@@ -80,7 +80,7 @@ def _step_order(model: bl.LegoBuild) -> list[str]:
 
 
 def is_mosaic(model: bl.LegoBuild) -> bool:
-    """Only 16 x 16 plates and 1 x 1 tiles: a flat mosaic, which may be up to 96 x 96 studs and whose plates lie
+    """Only 16 x 16 plates and 1 x 1 pieces: a flat mosaic, which may be up to 96 x 96 studs and whose plates lie
     side by side unjoined."""
     ids = {e.ldraw_id for p in model.placements
            for e in ([p.content] if isinstance(p.content, bl.Element) else [])}

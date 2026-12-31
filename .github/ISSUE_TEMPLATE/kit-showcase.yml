@@ -1,0 +1,15 @@
+name: Kit showcase
+description: Show a kit you built with Kitsmith
+labels: [showcase]
+body:
+  - type: textarea
+    id: kit
+    attributes:
+      label: Your kit
+      description: What it is, how many pieces, and a photo or the picture from the kit page.
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: What worked and what didn't

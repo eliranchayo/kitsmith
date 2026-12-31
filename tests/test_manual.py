@@ -300,7 +300,7 @@ def mosaic_manual(tmp_path_factory):
         for y in range(16):
             pic.putpixel((x, y), (201, 26, 9))  # left half red, right half white
     pic.save(d / "pic.png")
-    scene = load_scene(write_mosaic_scene(d / "pic.png", d / "kit", name="Flag", width=32))
+    scene = load_scene(write_mosaic_scene(d / "pic.png", d / "kit", name="Flag", width=32, piece="round-plate"))
     lines, _ = bom(scene.model)
     fake = FakeBrickOwl([offer(x, "Store One", 600, 0.1) for x in lines])
     plan = pick_stores(lines, stock(lines, fake, "IL"), home="IL")
@@ -311,9 +311,17 @@ def mosaic_manual(tmp_path_factory):
 def test_a_mosaic_gets_one_colour_chart_a_plate(mosaic_manual):
     res, html = mosaic_manual
     charts = html.split('class="page chart"')[1:]
-    assert len(charts) == 2  # two 16 x 16 plates
+    assert len(charts) == 8  # two 16 x 16 plates, four rows a page
     first = charts[0].split('class="legend"')[0]
-    assert first.count("<span style=\"background:") == 256 and "Plate 1 of 2" in charts[0]
+    assert first.count("<span ") == 256 and "Plate 1 of 2" in charts[0] and "rows 1 to 4" in charts[0]
+    assert first.count('class="now"') == 64  # the four rows of this step carry their colour numbers
+    second = charts[1].split('class="legend"')[0]
+    assert second.count('class="done"') == 64 and second.count('class="now"') == 64
     assert html.count('class="page steps ') == 1  # only the "lay the plates" page; no 6-part steps
     assert "32 x 16 studs" in html and "2 plates" in html
-    assert len(res.step_images) == 3  # the kit page still gets a picture a step
+    assert len(res.step_images) == 9  # the kit page gets a picture a step
+
+
+def test_a_mosaic_chart_names_the_piece_it_is_made_of(mosaic_manual):
+    _, html = mosaic_manual
+    assert "One 1 x 1 round plate on each numbered square" in html and "1 x 1 tile" not in html

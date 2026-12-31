@@ -1,0 +1,27 @@
+name: Bug report
+description: Something went wrong in a build, the kit page or the manual
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you ran or asked your agent, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Output
+      description: The command output or error. Remove anything private first. Never paste your Brick Owl key.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Kitsmith version and OS
+      placeholder: "installed from main on 2026-12-31, Windows 11"
+  - type: input
+    id: agent
+    attributes:
+      label: Agent
+      placeholder: "Claude Code, Cursor, Codex, none"

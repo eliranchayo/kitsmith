@@ -18,7 +18,7 @@ import bricklayer as bl
 
 from ..bom import BomLine, bom, color_code, part_name
 from ..brand import font_face, logo_svg
-from ..mosaic import read_grid
+from ..mosaic import PIECE_NAMES, ROWS, mosaic_piece, read_grid
 from ..render import (
     DEFAULT_VIEWS,
     MOSAIC_VIEW,
@@ -242,8 +242,10 @@ def build_manual(model: bl.LegoBuild, kit: KitConfig, lines: list[BomLine], plan
     note = (f'<div class="banner">{html.escape(banner)}</div>' if banner
             else f'<div class="banner warn">{PLAN_BANNER}</div>')
     grid = read_grid(model) if mosaic else []
+    pixel = PIECE_NAMES[mosaic_piece(model)] if mosaic else ""
+    n_plates = len(grid[0]) * len(grid) // 256 if mosaic else 0
     facts = (((sum(x.qty for x in lines), "pieces"), (f"{len(grid[0])} x {len(grid)}", "studs"),
-              (len(model.steps) - 1, "plate" if len(model.steps) == 2 else "plates")) if mosaic else
+              (n_plates, "plate" if n_plates == 1 else "plates")) if mosaic else
              ((sum(x.qty for x in lines), "pieces"), (len(model.steps), "steps"),
               (n_bags, "bag" if n_bags == 1 else "bags")))
     chips = "".join(f"<li>{v} {k}</li>" for v, k in facts)
@@ -329,30 +331,44 @@ def build_manual(model: bl.LegoBuild, kit: KitConfig, lines: list[BomLine], plan
 
     keys = {code: n + 1 for n, (code, _) in enumerate(Counter(c for row in grid for c in row).most_common())}
 
-    def chart_page(k: int) -> str:
-        """Plate k (1-based) of the mosaic: a 16 x 16 chart, each square in its tile colour with the colour's
-        number, the plate's place in the whole picture, and the colours it uses."""
+    def chart_page(step: int) -> str:
+        """Step `step` of the mosaic (1-based, after the plates): ROWS rows of one plate. The plate's 16 x 16 chart
+        shows those rows in their tile colours with the colour numbers, the rows already laid in plain colour, and
+        the rest empty; then where the plate sits in the picture and the colours this step uses."""
         cols = len(grid[0]) // 16
+        bands = 16 // ROWS
+        k, band = (step - 1) // bands + 1, (step - 1) % bands  # plate k (1-based), band of rows in it
         r0, c0 = (k - 1) // cols * 16, (k - 1) % cols * 16
-        cells = [grid[r][c] for r in range(r0, r0 + 16) for c in range(c0, c0 + 16)]
-        squares = "".join(f'<span style="background:{_rgb(c)};color:{_text_on(c)}">{keys[c]}</span>' for c in cells)
-        plates = len(model.steps) - 1
+        squares, used = [], Counter()
+        for r in range(16):
+            for c in range(16):
+                code = grid[r0 + r][c0 + c]
+                if r // ROWS == band:
+                    used[code] += 1
+                    squares.append(f'<span class="now" style="background:{_rgb(code)};color:{_text_on(code)}">'
+                                   f"{keys[code]}</span>")
+                elif r // ROWS < band:
+                    squares.append(f'<span class="done" style="background:{_rgb(code)}"></span>')
+                else:
+                    squares.append('<span class="todo"></span>')
+        plates = (len(model.steps) - 1) // bands
         mini = "".join(f'<i class="{"on" if j + 1 == k else ""}"></i>' for j in range(plates))
-        used = Counter(cells)
         legend = "".join(f'<li><span class="key" style="background:{_rgb(c)};color:{_text_on(c)}">{keys[c]}</span>'
                          f"<b>{used[c]}x</b> {html.escape(colour_name(c))}</li>"
                          for c in sorted(used, key=lambda c: keys[c]))
-        return (f'<div class="page chart"><div class="chart-head"><div class="num">{k}</div><div><h2>Plate {k} of '
-                f'{plates}</h2><p class="lead">Fill it row by row from the top left: one 1 x 1 tile on each stud, '
-                f'in the colour of its square. The top of the chart is the top of the picture.</p></div>'
-                f'<div class="mini" style="grid-template-columns:repeat({cols},1fr)">{mini}</div></div>'
-                f'<div class="grid">{squares}</div><ul class="legend">{legend}</ul>'
-                f'<div class="foot"><div class="prog"><span style="width:{100 * k / plates:.1f}%"></span></div>'
-                f"<span>Plate {k} of {plates}</span></div></div>")
+        first, last = band * ROWS + 1, band * ROWS + ROWS
+        total = n_steps - 1
+        return (f'<div class="page chart"><div class="chart-head"><div class="num">{step}</div><div><h2>Plate {k} of '
+                f'{plates}, rows {first} to {last}</h2><p class="lead">One 1 x 1 {pixel} on each numbered square, '
+                f"in the colour of its number, row by row from the left. The top of the chart is the top of the "
+                f'picture.</p></div><div class="mini" style="grid-template-columns:repeat({cols},1fr)">{mini}</div>'
+                f'</div><div class="grid">{"".join(squares)}</div><ul class="legend">{legend}</ul>'
+                f'<div class="foot"><div class="prog"><span style="width:{100 * step / total:.1f}%"></span></div>'
+                f"<span>Step {step} of {total}</span></div></div>")
 
     if mosaic:  # first the plates laid side by side, then one chart a plate
         pages.append(step_page([0]))
-        pages += [chart_page(k) for k in range(1, n_steps)]
+        pages += [chart_page(k) for k in range(1, n_steps)]  # one page a step: four rows of a plate
     group: list[int] = []
     for i in range(0 if not mosaic else n_steps, n_steps):
         opens = n_bags > 1 and (i == 0 or bag_at[i] != bag_at[i - 1])

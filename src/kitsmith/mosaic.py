@@ -10,7 +10,9 @@ from __future__ import annotations
 import json
 import shutil
 from collections import Counter
+from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import bricklayer as bl
 from PIL import Image
@@ -18,8 +20,14 @@ from PIL import Image
 from .bom import color_code
 from .errors import KitsmithError
 
+if TYPE_CHECKING:
+    from .brickowl.client import BrickOwlClient
+
 TILE = "3070b"  # Tile 1 x 1 with groove
+PIECES = {"square": "3070b", "round": "98138", "round-plate": "6141", "plate": "3024"}  # a pixel: any 1 x 1 piece
+PIECE_NAMES = {"3070b": "tile", "98138": "round tile", "6141": "round plate", "3024": "plate"}
 PLATE = 16  # the base plates are 16 x 16 studs
+ROWS = 4  # rows of tiles a step: 64 tiles, one band of a plate
 WIDTHS = (16, 32, 48, 64, 80, 96)
 BASE_COLOUR = bl.Color.BLACK  # under the tiles, only seen at the edges
 PALETTE = (  # tile colours that are common in stores
@@ -107,11 +115,14 @@ def _fit(im: Image.Image, width: int) -> Image.Image:
 
 
 def image_to_grid(im: Image.Image, width: int = 32, colours: int = 12, dither: bool = False,
-                  names: tuple[str, ...] = PALETTE) -> list[list[int]]:
+                  names: tuple[str, ...] = PALETTE, allowed: set[int] | None = None) -> list[list[int]]:
     """The picture as rows of LDraw colour codes, top row first. At most `colours` colours: the least used are
-    folded into their nearest neighbours. `dither` spreads the error (photos); off keeps pixel art crisp."""
+    folded into their nearest neighbours. `dither` spreads the error (photos); off keeps pixel art crisp.
+    `allowed`: only these colour codes (e.g. the ones in stock)."""
     small = _fit(im, width)
-    pal = palette(names)
+    pal = {k: v for k, v in palette(names).items() if allowed is None or k in allowed}
+    if not pal:
+        raise KitsmithError("no tile colours left to make the mosaic from")
     labs = {k: _lab(v) for k, v in pal.items()}
     w, h = small.size
     pixels: list[tuple[int, int, int]] = [small.getpixel((x, y)) for y in range(h) for x in range(w)]  # type: ignore[misc]
@@ -155,9 +166,83 @@ def _colour(code: int) -> bl.Color:
     raise KitsmithError(f"unknown LDraw colour {code}")
 
 
-def mosaic_model(grid: list[list[int]]) -> bl.LegoBuild:
-    """Step 1: the 16 x 16 base plates side by side. Then one step per plate, left to right from the top: its tiles.
-    The top row of the picture lies at the back, so the mosaic reads upright from the front."""
+@dataclass
+class MosaicPlan:
+    grid: list[list[int]]
+    piece: str = TILE  # LDraw id of the 1 x 1 piece every pixel is made of
+    swapped: dict[int, int] = field(default_factory=dict)  # a colour short in stock -> the one used instead
+    short: dict[int, int] = field(default_factory=dict)  # colour -> pieces still missing after every swap
+    checked: bool = False  # True when the palette came from live (or offline) stock
+
+
+def in_stock(client: BrickOwlClient, piece: str, country: str) -> dict[int, int]:
+    """LDraw colour -> pieces of this 1 x 1 part in stock at stores in `country`."""
+    design = client.design_for(piece)
+    if not design:
+        return {}
+    codes = {client.colour_for(k): k for k in palette()}
+    out: Counter[int] = Counter()
+    for o in client.availability(design, country):
+        if o.color_id in codes and (not o.country or o.country.upper() == country.upper()) and o.qty > 0:
+            out[codes[o.color_id]] += o.qty  # type: ignore[index]
+    return dict(out)
+
+
+def _error(im: Image.Image, width: int, grid: list[list[int]]) -> float:
+    """How far the mosaic's colours are from the picture's (sum of CIELAB distances)."""
+    small = _fit(im, width)
+    pal = palette()
+    total = 0.0
+    for r, row in enumerate(grid):
+        for c, code in enumerate(row):
+            a, b = _lab(small.getpixel((c, r))), _lab(pal[code])  # type: ignore[arg-type]
+            total += sum((x - y) ** 2 for x, y in zip(a, b, strict=True)) ** 0.5
+    return total
+
+
+def plan_mosaic(im: Image.Image, width: int = 32, colours: int = 12, dither: bool = False, piece: str = "auto",
+                client: BrickOwlClient | None = None, country: str = "IL") -> MosaicPlan:
+    """The grid, made from what stores in `country` have. For each 1 x 1 piece (`piece`: auto = try them all), the
+    colours come from its stock; a colour the picture needs more of than the stores hold is dropped and its pixels
+    go to the nearest colour in stock. The piece with the fewest missing pieces, then the closest colours, wins
+    (ties: square tiles first). Without a client the common palette and square tiles are used."""
+    if piece != "auto" and piece not in PIECES and piece not in PIECES.values():
+        raise KitsmithError(f"piece must be auto or one of {', '.join(PIECES)}")
+    if client is None:
+        part = PIECES.get(piece, piece) if piece != "auto" else TILE
+        return MosaicPlan(image_to_grid(im, width=width, colours=colours, dither=dither), part)
+    first = image_to_grid(im, width=width, colours=colours, dither=dither)  # what the picture wants
+    wanted = Counter(c for row in first for c in row)
+    best: tuple[tuple[int, float, int], MosaicPlan] | None = None
+    order = list(PIECES.values()) if piece == "auto" else [PIECES.get(piece, piece)]
+    for rank, part in enumerate(order):
+        stock = in_stock(client, part, country)
+        allowed = {k for k, q in stock.items() if q > 0}
+        grid, short = first, {}
+        while allowed:
+            grid = image_to_grid(im, width=width, colours=colours, dither=dither, allowed=allowed)
+            need = Counter(c for row in grid for c in row)
+            short = {k: n - stock.get(k, 0) for k, n in need.items() if n > stock.get(k, 0)}
+            if not short:
+                break
+            allowed -= set(short)
+        if not allowed:
+            continue
+        need = Counter(c for row in grid for c in row)
+        swapped = {k: _nearest(_lab(palette()[k]), {c: _lab(palette()[c]) for c in need}) for k in wanted
+                   if k not in need}
+        plan = MosaicPlan(grid, part, swapped, short, checked=True)
+        score = (sum(short.values()), round(_error(im, width, grid)), rank)
+        if best is None or score < best[0]:
+            best = (score, plan)
+    if best is None:
+        raise KitsmithError(f"no 1 x 1 pieces in stock in {country} to make this mosaic from")
+    return best[1]
+
+
+def mosaic_model(grid: list[list[int]], piece: str = TILE) -> bl.LegoBuild:
+    """Step 1: the 16 x 16 base plates side by side. Then each plate, left to right from the top, in steps of ROWS
+    rows of tiles. The top row of the picture lies at the back, so the mosaic reads upright from the front."""
     h, w = len(grid), len(grid[0])
     if w % PLATE or h % PLATE:
         raise KitsmithError("a mosaic grid is a whole number of 16 x 16 plates")
@@ -168,11 +253,20 @@ def mosaic_model(grid: list[list[int]]) -> bl.LegoBuild:
         m.add(bl.plate(PLATE, PLATE, BASE_COLOUR), (c, h - r - PLATE, 0), name=name)
     colours = {code: _colour(code) for row in grid for code in row}
     for r0, c0 in plates:
-        m.add_step()
-        for r in range(r0, r0 + PLATE):
-            for c in range(c0, c0 + PLATE):
-                m.add(bl.tile(1, 1, colours[grid[r][c]]), (c, h - 1 - r, bl.PLATE))
+        for band in range(r0, r0 + PLATE, ROWS):
+            m.add_step()
+            for r in range(band, band + ROWS):
+                for c in range(c0, c0 + PLATE):
+                    m.add(bl.Element(piece, colours[grid[r][c]]), (c, h - 1 - r, bl.PLATE))
     return m
+
+
+def mosaic_piece(model: bl.LegoBuild) -> str:
+    """The LDraw id of the 1 x 1 piece a mosaic model is made of."""
+    for p in model.placements:
+        if isinstance(p.content, bl.Element) and p.content.ldraw_id in PIECES.values():
+            return p.content.ldraw_id
+    raise KitsmithError("no mosaic tiles in this model")
 
 
 def read_grid(model: bl.LegoBuild) -> list[list[int]]:
@@ -180,7 +274,7 @@ def read_grid(model: bl.LegoBuild) -> list[list[int]]:
     cells: dict[tuple[int, int], int] = {}
     for p in model.placements:
         e = p.content
-        if isinstance(e, bl.Element) and e.ldraw_id == TILE:
+        if isinstance(e, bl.Element) and e.ldraw_id in PIECES.values():
             lo = p.bounding_box[0]
             cells[(round(lo.x), round(lo.y))] = color_code(e.color)
     if not cells:
@@ -193,20 +287,27 @@ def read_grid(model: bl.LegoBuild) -> list[list[int]]:
 def load_mosaic(path: Path) -> bl.LegoBuild:
     """The scene.py of a mosaic folder calls this with its mosaic.json."""
     data = json.loads(Path(path).read_text(encoding="utf-8"))
-    return mosaic_model([[int(c) for c in row] for row in data["grid"]])
+    return mosaic_model([[int(c) for c in row] for row in data["grid"]], piece=str(data.get("piece", TILE)))
 
 
 def write_mosaic_scene(picture: Path, folder: Path, *, name: str, width: int = 32, colours: int = 12,
-                       dither: bool = False, country: str = "IL") -> Path:
-    """Write a mosaic scene folder from a picture. An existing folder is never overwritten."""
+                       dither: bool = False, country: str = "IL", piece: str = "auto",
+                       client: BrickOwlClient | None = None) -> Path:
+    """Write a mosaic scene folder from a picture. With a client the colours and the piece come from stock in
+    `country` (see plan_mosaic). An existing folder is never overwritten."""
     picture, folder = Path(picture), Path(folder)
     if (folder / "scene.py").exists():
         raise KitsmithError(f"{folder} already has a scene: pick a new folder")
     with Image.open(picture) as im:
-        grid = image_to_grid(im, width=width, colours=colours, dither=dither)
+        plan = plan_mosaic(im, width=width, colours=colours, dither=dither, piece=piece, client=client,
+                           country=country)
+    grid = plan.grid
     folder.mkdir(parents=True, exist_ok=True)
     used = Counter(c for row in grid for c in row)
-    data = {"width": len(grid[0]), "height": len(grid), "colours": dict(sorted(used.items())), "grid": grid}
+    data = {"width": len(grid[0]), "height": len(grid), "piece": plan.piece, "stock_checked": plan.checked,
+            "swapped": {str(k): v for k, v in plan.swapped.items()},
+            "short": {str(k): v for k, v in plan.short.items()},
+            "colours": dict(sorted(used.items())), "grid": grid}
     (folder / "mosaic.json").write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
     (folder / "scene.py").write_text(SCENE.format(name=name), encoding="utf-8", newline="\n")
     (folder / "kit.toml").write_text(KIT.format(name=name.replace('"', "'"), country=country.upper()),

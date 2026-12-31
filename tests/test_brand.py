@@ -1,12 +1,16 @@
 from kitsmith.brand import logo_svg
 
 
-def test_logo_is_the_brick_anvil_with_the_name_below():
+def test_logo_is_the_wide_anvil_sticker_with_the_name_inside():
+    import re
+
     svg = logo_svg()
     assert svg.startswith('<svg class="logo" ')
     assert 'aria-label="Kitsmith"' in svg and "<title>Kitsmith</title>" in svg
-    assert 'href="data:image/png;base64,' in svg  # the brick anvil picture, inlined so pages work offline
-    assert svg.count("<path ") >= 4  # "kit" and "smith", each an outline under its fill
+    assert 'href="data:image/png;base64,' in svg  # the sticker picture, inlined so pages work offline
+    assert "<path " not in svg  # the name is part of the picture, no separate letters
+    w, h = (float(v) for v in re.search(r'viewBox="0 0 ([\d.]+) ([\d.]+)"', svg).groups())
+    assert 1.6 < w / h < 2.2  # one wide sticker, not the anvil over the name
 
 
 def test_logo_stays_light_enough_to_inline_on_every_page():

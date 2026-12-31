@@ -104,22 +104,30 @@ async def render_scene(scene_dir: str, views: list[str] | None = None, reference
 @server.tool()
 @_guard
 async def make_mosaic(picture: str, folder: str, name: str, width: int = 32, colours: int = 12,
-                      dither: bool = False, country: str = "IL") -> dict:
-    """A flat mosaic from a picture: 1 x 1 tiles on 16 x 16 plates, one tile a pixel, in common tile colours.
+                      dither: bool = False, country: str = "IL", piece: str = "auto", check_stock: bool = True,
+                      offline_fixtures: str | None = None) -> dict:
+    """A flat mosaic from a picture: 1 x 1 pieces on 16 x 16 plates, one piece a pixel. With check_stock the colours
+    and the piece (auto: square tile, round tile, round plate or plate) come from what stores in `country` have;
+    a colour they are short of becomes the nearest one they have (listed in `swapped`).
     width: studs across (16, 32, 48, 64, 80 or 96); the height follows the picture in whole plates. colours: at most
     this many. dither: for photos (spreads the colour error); off for pixel art and logos. Writes a scene folder;
     then render_scene and build_kit as for any scene (the manual shows a colour chart per plate)."""
     from .mosaic import write_mosaic_scene
 
     def go():
+        from .config import load_config
+
+        client = _client(offline_fixtures) if offline_fixtures or (check_stock and load_config().brickowl_key) \
+            else None
         d = write_mosaic_scene(Path(picture), Path(folder), name=name, width=width, colours=colours, dither=dither,
-                               country=country)
+                               country=country, piece=piece, client=client)
         import json
 
         data = json.loads((d / "mosaic.json").read_text(encoding="utf-8"))
         return {"scene_dir": str(d), "studs": f"{data['width']} x {data['height']}",
                 "plates": data["width"] * data["height"] // 256, "tiles": data["width"] * data["height"],
-                "colours": len(data["colours"])}
+                "colours": len(data["colours"]), "piece": data["piece"], "swapped": data["swapped"],
+                "short": data["short"]}
 
     return await _run(go)
 

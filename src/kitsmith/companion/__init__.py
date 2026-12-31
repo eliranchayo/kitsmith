@@ -166,7 +166,8 @@ def write_kit_page(path: Path, *, name: str, manual: ManualResult, lib: Path, ca
         "notices": [{"what": n.what, "where": n.where, "why": n.why} for n in notices],
         "summary": {
             "pieces": parts, "steps": len(manual.steps),
-            **({"studs": f"{manual.mosaic[0]} x {manual.mosaic[1]}", "plates": len(manual.steps) - 1}
+            **({"studs": f"{manual.mosaic[0]} x {manual.mosaic[1]}",
+                "plates": manual.mosaic[0] * manual.mosaic[1] // 256}
                if manual.mosaic else {}), "bags": max(manual.step_bags or [1]), "stores": stores,
             "partsTotal": round(plan.parts_total, 2) if plan and stores else 0,
             "shipping": round(plan.shipping * len(plan.stores), 2) if plan and stores else 0,

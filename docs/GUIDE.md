@@ -53,7 +53,6 @@ By hand:
    uv tool install --python 3.12 git+https://github.com/eliranchayo/kitsmith
    ```
 
-   Or from a release wheel: `uv tool install --python 3.12 <path or URL of kitsmith-X.Y.Z-py3-none-any.whl>`.
 3. Run setup:
 
    ```
@@ -67,7 +66,8 @@ By hand:
 
 4. Check: `kitsmith status` lists what is set up. It never shows the key.
 
-To update later: `uv tool upgrade kitsmith`.
+To update later, run the install command again with `--reinstall`:
+`uv tool install --python 3.12 --reinstall git+https://github.com/eliranchayo/kitsmith`.
 
 ## 3. Brick Owl account and key
 
@@ -139,7 +139,7 @@ can upload as a skill. It carries the workflow; Kitsmith itself still has to run
 ### Interview
 
 The agent asks one question at a time, with its own suggestion each time: what to make (a scene from a film or
-series, an everyday moment, a portrait), a reference picture or description, the one thing that must be
+series, an everyday moment, a person as a minifigure), a reference picture or description, the one thing that must be
 recognisable, the size (up to 32 x 32 studs), and your country.
 
 ### First draft and design loop
@@ -152,7 +152,7 @@ The check gate refuses:
 
 - **collision**: two parts in the same space,
 - **floating**: a part that rests on or connects to nothing,
-- **oversize**: bigger than 32 x 32 studs,
+- **oversize**: bigger than 32 x 32 studs (a mosaic: 96 x 96),
 - **step order**: a part that has nothing to rest on yet at its step (it needs a part from a later step).
 
 A **disconnected** warning means groups of parts that are not attached to the rest. That is allowed, but the
@@ -300,7 +300,7 @@ Kitsmith adds it to what was reported before, runs the order check again, and gi
 | `kitsmith setup` | Parts library, headless browser, Brick Owl key |
 | `kitsmith status` | What is set up (never the key) |
 | `kitsmith new <folder>` | A workspace with agent files and a first scene |
-| `kitsmith mosaic <picture> <folder>` | A flat mosaic from a picture (`--width 32`, `--colours 12`, `--dither` for photos) |
+| `kitsmith mosaic <picture> <folder>` | A flat mosaic from a picture, colours and piece from stock (`--width 32`, `--colours 12`, `--dither` for photos, `--piece`, `--no-stock`) |
 | `kitsmith parts <words>` | Search common parts (`--printed` to include printed ones) |
 | `kitsmith torsos` | Minifig arm + hand colours that stores sell as one assembled torso |
 | `kitsmith check <scene>` | The check gate |

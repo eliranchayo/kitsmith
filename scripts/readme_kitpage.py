@@ -2,8 +2,7 @@
 
     uv run python scripts/readme_kitpage.py examples/reading-corner reading-corner
 
-Writes docs/images/<name>-kit-*.png: the Build tab (light and dark), the Buy and Parts tabs, a phone, and the
-picture the finished step saves.
+Writes docs/images/<name>-kit-*.png: the Build tab, the Buy and Parts tabs, and the picture the finished step saves.
 """
 
 import base64
@@ -58,14 +57,6 @@ def main(scene_dir: str, name: str) -> None:
         dst = OUT / f"{name}-kit-picture.png"
         dst.write_bytes(base64.b64decode(picture.split(",", 1)[1]))
         shrink(dst, 800)
-        pg = open_page(1280, 860, "dark")
-        pg.evaluate(f"kitsmithPage.show({max(2, steps // 2) + 1})")
-        pg.wait_for_timeout(1500)
-        shot(pg, "dark", 1280)
-        pg = open_page(400, 860)
-        pg.evaluate("kitsmithPage.show(3)")
-        pg.wait_for_timeout(1500)
-        shot(pg, "phone", 400)
         b.close()
     print("wrote", sorted(x.name for x in OUT.glob(f"{name}-kit-*")))
 

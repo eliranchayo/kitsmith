@@ -2,7 +2,8 @@
 
     uv run python scripts/readme_mosaic.py
 
-Writes docs/images/sunset-mosaic.png (the finished mosaic) and docs/images/sunset-mosaic-chart.png (a chart page).
+Writes docs/images/sunset-mosaic.png (the finished mosaic) and docs/images/sunset-mosaic-chart.png (the third
+chart page: rows 9 to 12 of plate 1).
 """
 
 from __future__ import annotations
@@ -24,7 +25,7 @@ def main() -> None:
         pg = b.new_page(viewport={"width": 900, "height": 1200})
         pg.goto((OUT / "manual.html").as_uri())
         pg.wait_for_timeout(300)
-        pg.locator(".page.chart").first.screenshot(path=str(IMAGES / "sunset-mosaic-chart.png"))
+        pg.locator(".page.chart").nth(2).screenshot(path=str(IMAGES / "sunset-mosaic-chart.png"))
         b.close()
     print("wrote docs/images/sunset-mosaic.png and sunset-mosaic-chart.png")
 

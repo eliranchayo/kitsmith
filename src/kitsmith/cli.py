@@ -106,11 +106,28 @@ def _mosaic(args) -> int:
     from .mosaic import write_mosaic_scene
 
     name = args.name or Path(args.picture).stem.replace("-", " ").replace("_", " ").capitalize()
+    client = None
+    if args.offline_fixtures:
+        client = _client(args)
+    elif not args.no_stock:
+        from .brickowl.client import HttpBrickOwl
+        from .config import load_config
+
+        config = load_config()
+        if config.brickowl_key:
+            client = HttpBrickOwl(config)
+        else:
+            print("No Brick Owl key: the colours are the common ones, not checked against stock (kitsmith setup).")
     d = write_mosaic_scene(Path(args.picture), Path(args.folder), name=name, width=args.width, colours=args.colours,
-                           dither=args.dither, country=args.country)
+                           dither=args.dither, country=args.country, piece=args.piece, client=client)
     data = __import__("json").loads((d / "mosaic.json").read_text(encoding="utf-8"))
     print(f"Wrote {d}: {data['width']} x {data['height']} studs, {len(data['colours'])} colours, "
-          f"{data['width'] * data['height']} tiles on {data['width'] * data['height'] // 256} plates.")
+          f"{data['width'] * data['height']} pieces ({data['piece']}) "
+          f"on {data['width'] * data['height'] // 256} plates.")
+    for was, now in data["swapped"].items():
+        print(f"  colour {was} is short in {args.country}: used colour {now} instead")
+    for code, n in data["short"].items():
+        print(f"  colour {code}: {n} pieces still short in {args.country}")
     print(f"Next: kitsmith build {d}")
     return 0
 
@@ -257,6 +274,10 @@ def main(argv: list[str] | None = None) -> int:
     mo.add_argument("--colours", type=int, default=12, help="at most this many tile colours (default 12)")
     mo.add_argument("--dither", action="store_true", help="spread colour errors: for photos, not pixel art")
     mo.add_argument("--country", default="IL", help="ship-to country code, e.g. IL, DE, US")
+    mo.add_argument("--piece", default="auto", choices=["auto", "square", "round", "round-plate", "plate"],
+                    help="the 1 x 1 piece for a pixel (auto: the one the stores have most of)")
+    mo.add_argument("--no-stock", action="store_true", help="don't check stock: common colours, square tiles")
+    mo.add_argument("--offline-fixtures", help=argparse.SUPPRESS)
     mo.set_defaults(fn=_mosaic)
     sk = sub.add_parser("skill", help="write kitsmith-skill.zip (SKILL.md) for Claude apps")
     sk.add_argument("--out", default="dist")
