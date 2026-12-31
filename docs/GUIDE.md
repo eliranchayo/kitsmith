@@ -69,6 +69,10 @@ By hand:
 To update later, run the install command again with `--reinstall`:
 `uv tool install --python 3.12 --reinstall git+https://github.com/eliranchayo/kitsmith`.
 
+Kitsmith tells you when a new release is out: once a day it asks GitHub for the latest version (nothing about you
+is sent) and prints one line after a command, and your agent mentions it in the chat. To turn it off, set the
+environment variable `KITSMITH_NO_UPDATE_CHECK=1`.
+
 ## 3. Brick Owl account and key
 
 Kitsmith reads live stock and, after you buy, your own orders. It never buys anything for you and never

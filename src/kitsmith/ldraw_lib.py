@@ -13,7 +13,7 @@ from .paths import data_dir
 
 LDRAW_URL = "https://library.ldraw.org/library/updates/complete.zip"
 # Cloudflare in front of library.ldraw.org answers Python's default user agent with 403 (CI, 28.12.26)
-USER_AGENT = "kitsmith/0.1.0 (LEGO kit builder; LDraw library download)"
+USER_AGENT = "kitsmith/0.1.1 (LEGO kit builder; LDraw library download)"
 
 
 def _ok(d: Path) -> bool:

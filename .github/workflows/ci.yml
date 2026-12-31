@@ -25,12 +25,12 @@ jobs:
       KITSMITH_DATA: ${{ github.workspace }}/.kitsmith-data
       PYTHONIOENCODING: utf-8
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
         with:
           python-version: "3.12"
       - name: Cache LDraw library
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .kitsmith-data/ldraw
           key: ldraw-complete-2026-11

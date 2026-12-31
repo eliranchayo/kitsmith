@@ -191,6 +191,8 @@ No MCP? Every tool is also a command: `kitsmith check`, `render`, `build`, `orde
 
 **Can I use BrickLink instead?** Not yet. Kitsmith finds stock and fills carts on Brick Owl only.
 
+**How do I hear about updates?** Kitsmith checks GitHub for a new release once a day and tells you after a command; your agent mentions it too. `KITSMITH_NO_UPDATE_CHECK=1` turns it off.
+
 **Is this made by the LEGO Group?** No. See the note at the bottom.
 
 ## Documentation

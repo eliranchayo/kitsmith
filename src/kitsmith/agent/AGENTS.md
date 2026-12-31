@@ -157,6 +157,9 @@ Don't edit a mosaic's `scene.py`; make it again from the picture instead.
 
 ## Updating Kitsmith
 
+When a tool reply has `update_available`, tell the user once in this chat, in one short line, and offer to update.
+Don't repeat it in later replies.
+
 If the user asks to update Kitsmith, run `uv tool install --python 3.12 --reinstall
 git+https://github.com/eliranchayo/kitsmith`, then ask them to close this chat and open a new one in the same
 folder (the new version refreshes this file by itself), and rebuild their kit there. Never ask the user to run

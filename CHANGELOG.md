@@ -1,7 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.1.1 (2026-12-31)
 
+- Kitsmith tells you when a new release is out: one line after a command, and your agent mentions it once in the
+  chat. It asks GitHub at most once a day and sends nothing about you. Turn it off with `KITSMITH_NO_UPDATE_CHECK=1`.
 - Empty steps (an extra `add_step` in a scene) no longer turn into empty pages and empty kit-page steps.
 - Mosaics without dither snap every pixel to a brick colour before each stud takes the majority, so thin outlines
   stay their own colour instead of blending into one the picture doesn't have.

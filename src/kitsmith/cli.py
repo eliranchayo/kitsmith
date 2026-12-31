@@ -292,10 +292,16 @@ def main(argv: list[str] | None = None) -> int:
     s.set_defaults(fn=_setup)
     args = ap.parse_args(argv)
     try:
-        return args.fn(args)
+        code = args.fn(args)
     except KitsmithError as e:
         print(f"Error: {e}")
-        return 2
+        code = 2
+    if args.cmd not in ("mcp", "api"):  # the MCP server speaks JSON on stdout; api is a reference to pipe
+        from . import __version__, update
+
+        if text := update.update_notice(__version__):
+            print(f"\n{text}")
+    return code
 
 
 if __name__ == "__main__":

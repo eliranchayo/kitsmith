@@ -13,7 +13,7 @@ from typing import Any
 import anyio.to_thread
 from mcp.server.mcpserver import Image, MCPServer
 
-from . import tools
+from . import tools, update
 from .errors import KitsmithError
 from .scene import load_scene
 
@@ -49,14 +49,21 @@ def _outcome(code: int, log: list[str], scene_dir: Path, files: list[str]) -> di
 
 
 def _guard(fn):
-    """KitsmithError (bad scene, no key, rejected key...) becomes a plain reply, not a stack trace."""
+    """KitsmithError (bad scene, no key, rejected key...) becomes a plain reply, not a stack trace. A reply also
+    carries `update_available` when a newer Kitsmith is out."""
 
     @functools.wraps(fn)
     async def wrapper(*a, **kw):
         try:
-            return await fn(*a, **kw)
+            reply = await fn(*a, **kw)
         except KitsmithError as e:
-            return {"error": str(e)}
+            reply = {"error": str(e)}
+        if isinstance(reply, dict):
+            from . import __version__
+
+            if text := await anyio.to_thread.run_sync(update.update_notice, __version__):
+                reply["update_available"] = text  # AGENTS.md: tell the user once
+        return reply
 
     return wrapper
 

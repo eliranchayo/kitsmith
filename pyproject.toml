@@ -1,6 +1,6 @@
 [project]
 name = "kitsmith"
-version = "0.1.0"
+version = "0.1.1"
 license = "MIT"
 license-files = ["LICENSE"]
 description = "Turn an idea and a reference picture into a LEGO® kit you can buy and build: a checked model, store carts and a printable manual."
